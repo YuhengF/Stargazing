@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VR night sky</title>
-<meta name="claude:search" content="A full 360-degree night sky to stand inside with a VR headset, or to drag around on a screen. It shows real stars down to magnitude 7, a glowing Milky Way, the planets, Moon and Sun for a chosen place and time, with optional constellation lines, a tree-lined horizon, twinkling, eyes that slowly adapt to the dark, night sounds, time-lapse, name labels in English and Chinese that appear on whatever you look at, a zoom that reveals fainter stars, a lit 3D Moon with its real phase, libration and eclipses, and VR render settings with a readout of what the headset grants. Similar to a planetarium or stargazing app.">
+<meta name="claude:search" content="A full 360-degree night sky to stand inside with a VR headset, or to drag around on a screen. It shows real stars down to magnitude 7, a glowing Milky Way, the planets, Moon and Sun for a chosen place and time, with optional constellation lines, a tree-lined horizon, twinkling, eyes that slowly adapt to the dark, night sounds, time-lapse, name labels in English and Chinese that appear on whatever you look at, interstellar travel through a 3D map of 118,000 stars with an autopilot to any named star, a zoom that reveals fainter stars, a lit 3D Moon with its real phase, libration and eclipses, and VR render settings with a readout of what the headset grants. Similar to a planetarium or stargazing app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
@@ -76,6 +76,7 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
     <button id="tBack" title="[">−1 h</button>
     <button id="tNow" title="0">Now</button>
     <button id="tFwd" title="]">+1 h</button>
+    <button id="bTravel" aria-pressed="false" title="T">Travel</button>
     <button id="bMoon" title="M">Zoom to Moon</button>
     <button id="bEclipse">Next eclipse</button>
     <select id="speed" aria-label="Time speed">
@@ -120,7 +121,21 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
     </form>
   </details>
 </div>
-<p id="credit">Drag to look · scroll to zoom<br>Stars: Hipparcos/Tycho via d3-celestial · planets: Astronomy Engine · sounds are synthesized</p>
+<style>
+#travelBox{position:fixed;right:16px;top:76px;width:min(320px,calc(100vw - 32px));display:none;gap:10px;padding:14px;border-radius:16px;background:var(--panel);border:1px solid var(--edge);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#travelBox.on{display:grid}
+#travelBox .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#travelBox button{padding:0 14px}
+#tInfo{margin:0;font-size:15px;color:var(--ink);white-space:pre-line}
+#tHint{margin:0;font-size:13px;color:var(--dim)}
+</style>
+<div id="travelBox" role="region" aria-label="Interstellar travel controls">
+  <p id="tInfo">Loading the 3D star map…</p>
+  <div class="row"><button id="tFwdHold" title="W">Fly ▲</button><button id="tBackHold" title="S">Back ▼</button><button id="tSlower" title="[">Slower</button><button id="tFaster" title="]">Faster</button></div>
+  <div class="row"><button id="tGo" title="G">Fly to target</button><button id="tHome" title="H">Home</button><button id="tBig" aria-pressed="false" title="B">Big stars</button><button id="tWarp" aria-pressed="true" title="V">Warp lines</button></div>
+  <p id="tHint">Look at a named star, then Fly to target. W/S fly where you look; drag to turn.</p>
+</div>
+<p id="credit">Drag to look · scroll to zoom<br>Stars: Hipparcos/Tycho via d3-celestial · planets: Astronomy Engine · Moon: NASA SVS CGI Moon Kit (LRO) · 3D stars: HYGLike/AT-HYG (CC BY-SA 4.0) · sounds are synthesized</p>
 
 <script>// Star data from d3-celestial (c) 2015 Olaf Frohn, BSD-3-Clause; based on the Hipparcos/Tycho catalogs.
 // STARS: base64, 6 bytes/star: uint16 RA (0..65536 = 0..360 deg), uint16 Dec ((d+90)/180*65535), uint8 (mag+2)*25, uint8 (B-V+0.5)*100
@@ -194,6 +209,10 @@ function altAz(w) {
 }
 
 if (typeof module !== 'undefined') module.exports = { gmstDeg, precession, skyRotation, radecVec, apply3, altAz, julianDate };
+</script>
+<script>// Travel-mode star names and 3D constellation figures. Star data: HYGLike v3.2 from AT-HYG (D. Nash), CC BY-SA 4.0.
+const TRAVEL_NAMES=[[0,"Sol","太阳","G2 V",0.0],[1,"Proxima Centauri","比邻星","M5Ve",4.25],[2,"Toliman","","K1V",4.32],[3,"Rigil Kentaurus","南门二","G2V",4.32],[4,"Barnard's Star","巴纳德星","sdM4",5.96],[5,"Wolf 359","沃尔夫359","",7.86],[6,"Lalande 21185","拉兰德21185","M2V",8.3],[7,"Sirius","天狼","A0m...",8.6],[9,"Ross 154","","M3.5Ve",9.71],[10,"Ross 248","","",10.31],[11,"Ran","天苑四","K2 V",10.5],[12,"Lacaille 9352","","M2/M3V",10.72],[13,"Ross 128","","M4.5V",11.01],[14,"EZ Aqr","","",11.11],[17,"Procyon","南河三","F5IV-V",11.46],[18,"Struve 2398 A","","K5",11.49],[19,"Struve 2398 B","","K5",11.49],[20,"Groombridge 34","","M1V",11.62],[26,"Luyten's Star","鲁坦星","M5",12.35],[27,"Kapteyn's Star","卡普坦星","M0V",12.83],[28,"Lacaille 8760","","M1/M2V",12.95],[29,"Kruger 60","","M2V",13.05],[30,"Ross 614","","M4.5Ve",13.46],[31,"Wolf 1061","","M4",14.05],[32,"Van Maanen's Star","","DG",14.07],[49,"Keid","九州殊口增十一","K1V",16.34],[52,"Altair","牛郎","A1N",16.73],[62,"Alsafi","天厨二","K0V",18.8],[70,"Achird","王良三","G0V SB",19.32],[72,"Guniibuu","天江二","K2:III:",19.41],[77,"82 G. Eri","天园增三","G8V",19.7],[109,"268 G. Cet","","K3V",23.58],[111,"96 G. Psc","","K2V",24.25],[121,"Vega","织女","A0V",25.04],[123,"Fomalhaut","北落师门","A3 V",25.13],[131,"Tabit","参旗六","F4V",26.17],[137,"Gar","","M4",26.35],[144,"p Eridani","","K0V",26.71],[146,"p Eridani","","K1",26.73],[156,"Chara","常陈四","G0V",27.63],[189,"Rana","天苑三","K0 IV",29.64],[194,"Groombridge 1830","","G8Vp",29.91],[208,"Añañuca","","M1:",30.72],[229,"Noquisi","","M3",31.88],[268,"Pollux","北河三","K0III",33.78],[273,"Alula Australis","","G0V",33.97],[274,"Alula Australis B","","G0 Ve",33.97],[325,"Denebola","五帝座一","A3V",35.88],[327,"Zavijava","右执法","F9 V",35.88],[348,"Arcturus","大角","K2IIIp",36.72],[356,"Muphrid","右摄提一","G0IV",37.17],[374,"Deneb Algedi","垒壁阵四","A5mF2 (IV)",37.95],[408,"Porrima","东上相","F0V+...",39.2],[458,"Copernicus","轩辕增廿","G 8 V",41.05],[507,"Capella","五车二","G0III",42.8],[544,"Titawin","天大将军六","F8V",43.96],[556,"Alshain","河鼓一","G8IV",44.36],[572,"Errai","少卫增八","K0IV",44.98],[577,"Chalawan","天牢三","G0V",45.29],[591,"Dalim","天苑增十七","F8V",45.66],[652,"Sharjah","","",47.54],[662,"Onkaria","","",47.75],[670,"Talitha","上台一","A7IV",47.96],[694,"Rasalhague","候","A5III",48.59],[706,"Alchiba","右辖","F0IV/V",48.85],[712,"Alderamin","天钩五","A7IV-V",49.05],[771,"Helvetios","室宿增一","G0",50.64],[780,"Castor","北河二","A1V",50.87],[781,"Cervantes","","G3 IV/V",50.89],[939,"Caph","王良一","F2III-IV",54.74],[1088,"Diadem","东上将","F5V",58.14],[1108,"Zosma","西上相","A4V",58.43],[1116,"Sheratan","娄宿一","A5V...",58.66],[1123,"Menkent","库楼三","K0 IIIB",58.82],[1186,"Alzirr","井宿增十九","F3IV",60.19],[1207,"Wasat","天樽二","F0IV...",60.66],[1289,"Maru","","",62.73],[1319,"Mothallah","娄宿增六","F5III",63.33],[1322,"Tureis","弧矢增卅二","F2mF5IIp",63.45],[1337,"Larawag","尾宿二","K2 IIIB",63.71],[1419,"Hamal","娄宿三","K2III",65.81],[1472,"Aldebaran","毕宿五","K5III",66.64],[1738,"Syrma","亢宿二","F7V",71.84],[1760,"Ross 687","","M4",72.24],[1762,"Ross 686","","",72.25],[1790,"Aljanah","天津九","K0III",72.71],[1869,"Dziban B","","G0V",74.04],[1874,"Dziban","女史增一","F5IV-V",74.21],[1875,"Unukalhai","蜀","K2III",74.22],[1892,"Heze","角宿二","A3V",74.56],[1957,"Zubenelgenubi","氐宿一","A3 III/V",75.8],[1967,"Kaus Borealis","斗宿二","K1 IIIB",75.99],[1987,"Koeia","","M0",76.4],[2014,"Sarin","魏","A3IV",76.78],[2035,"Alphecca","贯索四","A0V",77.21],[2149,"Regulus","轩辕十四","B7V",79.3],[2170,"Kaffaljidhma","天囷八","A3V",79.61],[2204,"Alsephina","天社三","A0 V",80.55],[2226,"Megrez","天权","A3Vvar",80.88],[2236,"Mizar","开阳","A2V",81.11],[2237,"Menkalinan","五车三","A2IV",81.11],[2260,"Alcor","开阳增一","A5V",81.72],[2266,"Tegmine","水位四","F8V",81.8],[2285,"Danfeng","","M2",82.13],[2307,"Alioth","玉衡","A0P",82.55],[2345,"Cebalrai","宗正一","K2 III",83.14],[2348,"Phecda","天玑","A0V",83.18],[2414,"Merak","天璇","A0V",84.49],[2426,"Ankaa","火鸟六","K0 IIIB",84.72],[2430,"Terebellum","狗国一","G3/5 III",84.76],[2458,"Okab","吴越","A0V",85.31],[2479,"Algorab","轸宿三","B9.5V",85.7],[2494,"Seginus","招摇","A7IIIvar",86.03],[2623,"Ascella","斗宿六","A3IV",88.2],[2631,"Sabik","宋","A2.5Va",88.37],[2633,"Wazn","子二","K1.5 III",88.38],[2641,"Gacrux","十字架一","M4 III",88.56],[2725,"Gumala","","F8 V",89.82],[2727,"Algol","大陵五","B8V",89.92],[2734,"Cursa","玉井三","A3IIIvar",89.99],[2793,"Athebyne","少宰","G8III",91.32],[2845,"Biham","危宿二","A2V",92.29],[2878,"Macondo","","K3 V",92.91],[2924,"Ebla","","K3 V",94.0],[3018,"Flegetonte","","K0 V",95.75],[3025,"Kaewkosin","","",95.88],[3036,"Taiyi","内厨二","F 0 V",96.02],[3053,"Diphda","土司空","K0III",96.32],[3085,"Alpheratz","壁宿二","B8P",97.01],[3122,"Citalá","","G0 V",97.58],[3140,"Altais","天厨一","G8III",97.8],[3208,"Praecipua","势四","K0III-IV",99.07],[3239,"Cor Caroli","常陈一","A0spe...",99.67],[3267,"Xuange","玄戈","A0P",100.08],[3282,"Edasich","左枢","K2III",100.28],[3308,"Rotanev","瓠瓜四","F5III",100.88],[3316,"Alnair","鹤一","B7 IV",101.01],[3321,"Alnasl","箕宿一","K0 III",101.07],[3341,"Kurhah","天钩六","AM",101.54],[3360,"Ruchbah","阁道三","A5Vv SB",101.83],[3483,"Alkaid","摇光","B3V",103.94],[3488,"Mönch","","K0 V",104.08],[3606,"Tapecue","","G6 IV/V",106.06],[3636,"Cor Caroli B","","F 0 V",106.54],[3653,"Yed Posterior","楚","G8III",106.89],[3706,"Vindemiatrix","东次将","G8III",107.96],[3763,"Algedi","牛宿二","G6/G8III",109.03],[3774,"Tupi","","F8/G0 V",109.22],[3779,"Alhena","井宿三","A0IV",109.3],[3783,"Natasha","","K1 V",109.35],[3890,"Cocibolca","","G5 V",111.25],[3957,"Grumium","天棓一","K2III",112.23],[3975,"Felixvarela","","K 5 V",112.58],[3989,"Sadalbari","离宫二","G8III",112.72],[4008,"Sceptrum","九斿增四","K1 III",112.95],[4018,"Miaplacidus","南船五","A1 III",113.17],[4033,"Misam","大陵四","K0III",113.52],[4049,"Lusitânia","","K5",113.85],[4199,"Nusakan","贯索三","A8III",116.79],[4260,"Emiw","","K0 IV/V",117.78],[4351,"Zibal","天苑五","A2 III",119.06],[4405,"Alkalurops B","","G1V",119.81],[4438,"Meridiana","鳖六","A0/1 V",120.4],[4507,"Elgafar","亢宿三","G3 V",121.34],[4592,"Alkalurops","七公六","F0V",122.73],[4602,"Ceibo","","K4 V",122.83],[4607,"Dofida","","G2 V",122.88],[4608,"Dubhe","天枢","F7V comp",122.89],[4680,"Bubup","","G0/1 V",124.08],[4747,"Beid","九州殊口二","F1 IV",124.92],[4751,"Rasalas","轩辕十","K2III",124.98],[4835,"Sadachbia","坟墓二","A0V",126.15],[4871,"Tupã","","F8/G0V",126.62],[5014,"Uklun","","G6 V",128.65],[5052,"Ashlesha","柳宿五","G0III-IV",129.27],[5101,"Algieba","轩辕十二","K0P",130.1],[5131,"Pincoya","","K1/3",130.53],[5164,"Kochab","帝","K4IIIvar",130.93],[5244,"Fuyue","傅说","K0/1 III",131.87],[5259,"Revati B","","F 7 V",132.1],[5294,"Karaka","","K0/1 V",132.5],[5323,"Alya B","","A5 V",132.96],[5342,"Kalausi","","K0/1 V + G (",133.24],[5353,"Markab","室宿一","B9.5III",133.34],[5354,"Revati","外屏三","F 0 VN",133.35],[5405,"Elnath","五车五","B7III",133.89],[5444,"Alya","徐","A5 V",134.39],[5459,"Azha","天苑六","K1III-IV",134.68],[5466,"Subra","轩辕增五九","A2+F6II",134.79],[5553,"Alasia","","G5 V",135.96],[5616,"Asellus Australis","鬼宿四","K0III",136.88],[5682,"Nenque","","G2/3 V",137.81],[5802,"Achernar","水委一","B3 VP",139.44],[5816,"Arkab Posterior","天渊一","F2/3 V",139.61],[5829,"Nervia","","G0",139.85],[5917,"Skat","羽林军廿六","A3V",140.92],[6095,"Kaus Australis","箕宿三","B9.5 III",143.3],[6310,"Ain","毕宿一","K0III",145.83],[6332,"Bélénos","","F8",146.22],[6363,"Itonda","","G1/3 (V)",146.46],[6509,"Kraz","轸宿四","G5II",148.22],[6513,"Kornephoros","河中","G8III",148.24],[6625,"Chamukuy","毕宿增十三","A7III",149.53],[6703,"Prima Hyadum","毕宿四","G9III",150.55],[6708,"Alrescha","外屏七","Ap (kA0hA7 S",150.58],[6943,"Lucilinburhuc","","G5",153.19],[6976,"Gienah","轸宿一","B8III",153.63],[7029,"Fawaris","天津二","B9.5III",154.23],[7034,"Eltanin","天棓四","K5III",154.28],[7153,"Intan","","K3/4 III/V",155.64],[7220,"Nihal","厕二","G5II",156.28],[7251,"Merga","玄戈增二","F 7 IVB W",156.61],[7316,"Salm","离宫五","A5IV",157.45],[7347,"Rapeto","","F8 V",157.88],[7515,"Yed Prior","梁","M1III",159.79],[7543,"Alkes","翼宿一","K1 III",160.12],[7581,"Chertan","西次相","A0V",160.54],[7586,"Secunda Hyadum","毕宿三","K0III",160.6],[7605,"Solaris","","K5",160.8],[7626,"Zubenelhakrabi","氐宿三","K0III",160.99],[7695,"Gomeisa","南河二","B8Vvar",161.7],[7708,"Sagarmatha","","G8 V",161.79],[7866,"Acamar","天园六","A4III+...",163.86],[7882,"Mesarthim","娄宿二","A1p Si",164.06],[7947,"Botein","天阴增六","K2III",164.95],[8004,"Mahasim","五车四","A0p Si",165.56],[8010,"Bharani","胃宿三","B8V",165.65],[8276,"Jishui","北河增二","F3III",168.7],[8418,"Nashira","垒壁阵三","A7III:mp...",170.73],[8458,"Lilii Borea","胃宿二","K1III",171.31],[8605,"Marfik","列肆二","B9/A0 III",173.12],[8708,"Alkarab","离宫六","F8III",174.36],[8753,"Asellus Borealis","鬼宿三","A1V",174.95],[8842,"Nembus","天大将军三","K3III",175.84],[8945,"Tiaki","鹤二","M5 III(W)",176.97],[8955,"Khambalia","亢宿四","A1 V",177.02],[9026,"Acubens","柳宿增十三","AM",177.93],[9100,"Peacock","孔雀十一","B2.5 V",178.81],[9111,"Bunda","天垒城一","K0 III",178.89],[9162,"Shama","","G8/K0 IV",179.42],[9225,"Rukbat","天渊三","B8 V",180.11],[9246,"Alphard","星宿一","K3 II-III",180.3],[9356,"Inquill","","G1 V(W)",181.54],[9374,"Muscida","内阶一","G4II-III",181.87],[9430,"Yildun","勾陈二","A1V",182.41],[9439,"Poerava","","F7 V",182.49],[9489,"Aldhanab","败臼一","B8 III",183.15],[9500,"Tania Australis","中台二","M0III",183.25],[9645,"Zubeneschamali","氐宿四","B8V",185.11],[9736,"Libertas","河鼓增八","K0III",186.18],[9847,"Minelauva","东次相","M2 III",187.38],[10040,"Kitalpha","虚宿二","G5 III + A5 ",189.64],[10145,"Ancha","泣二","K0 III",190.85],[10240,"Zaurak","天苑一","M1 IIIBCA-1,",191.84],[10441,"Angetenar","天苑九","K0 III",194.22],[10577,"Sika","","G1 V",195.58],[10589,"Buna","","G0",195.69],[10614,"Castula","王良增五","G8III-IV",195.93],[10621,"Scheat","室宿二","M2II-III",196.01],[10631,"Matar","离宫四","G2II-III",196.12],[10710,"Násti","","G0",196.96],[10745,"Mirach","奎宿九","M0III",197.43],[10823,"Taiyangshou","太阳守","K0III",198.41],[11273,"Amadioha","","G8/K0 IV/V",203.63],[11332,"Homam","雷电一","B8.5V",204.36],[11935,"Theemin","天园十二","G8 III",211.1],[12855,"Funi","","G0",221.61],[12861,"Situla","虚梁三","K1 III",221.65],[13029,"Adhil","天大将军增二","K0III-IV",223.33],[13235,"Tania Borealis","中台一","A2IV",225.57],[13401,"Ras Elased Australis","轩辕九","G0I-II",227.45],[13427,"Nunki","斗宿四","B2.5 V",227.76],[13607,"Timir","","K0 III/IV",229.59],[13621,"Ginan","","K3/4 III",229.69],[13789,"Schedar","王良四","K0II-IIIvar",231.46],[13806,"Tejat","井宿一","M3IIIvar",231.64],[13867,"Adhafera","轩辕十一","F0III",232.34],[13896,"Haedus","柱三[毕宿]","B3V",232.62],[14131,"Nekkar","七公增五","G8II-III",235.02],[14214,"Izar","梗河一","A0",235.89],[14365,"Sualocin","瓠瓜一","B9V",237.55],[14373,"Chechia","","G8 IV",237.61],[14529,"Rosalíadecastro","","G3 V",239.33],[14958,"Albali","女宿一","A1 III",244.09],[15061,"Musica","司非增二","K0",245.19],[15311,"Zaniah","左执法","A2 IV",247.67],[15315,"Veritate","螣蛇增九","G8III",247.69],[15387,"Ogma","","G0",248.59],[15414,"Cujam","斗增一","A0P",248.91],[15437,"Menkar","天囷一","M2 III",249.16],[15497,"Spica","角宿一","B1 V",249.74],[15730,"Bellatrix","参宿五","B2III",252.44],[15739,"Nushagak","","G5",252.56],[15754,"Ukdah","星宿四","K2 III",252.73],[15810,"Baten Kaitos","天仓四","K0 III",253.29],[15926,"Stribor","","G0",254.59],[16451,"Brachium","折威七","M3/4 III",260.12],[16469,"Torcular","右更四","G8III",260.31],[16502,"Thuban","右枢","A0III SB",260.6],[16801,"Zhang","张宿一","G6/8 III",263.88],[16835,"Uúba","","G8",264.35],[17173,"Alshat","牛宿增十一","B9 IV",267.92],[17660,"Gakyid","","G5",272.76],[17930,"Intercrus","上台增七","K 0 III-IV",276.02],[18192,"Mimosa","十字架三","B0.5 III",278.53],[18504,"Kang","亢宿一","K2/3 III",281.47],[18575,"Aiolos","","A8 III",282.0],[18999,"Phact","丈人一","B7IV",286.08],[19447,"Anser","齐增五","M0+III",290.59],[19495,"Wurren","水委二","B7 V",291.0],[19707,"Beemim","天园十一","K4 III",293.12],[19771,"Polaris Australis","","F0 IV",293.82],[19867,"Fafnir","扶筐增二","K2III",295.0],[20003,"Nosaxa","","G5 IV/V",296.33],[20255,"Mira","刍藁增二","M5/6 IIIe",298.95],[20375,"Liesma","","K0",300.21],[20385,"Sargas","尾宿五","F0 II",300.33],[20641,"Sāmaya","","F7 V",303.09],[21163,"Axólotl","","G2 V",308.29],[21249,"Canopus","老人","F0 II",309.15],[22486,"Acrux","十字架二","B0.5 IV",321.97],[22577,"Tarf","柳宿增十","K4III",322.84],[23108,"Tonatiuh","","G9III",328.52],[23944,"Bibhā","","G1 V",337.0],[23960,"Fang","房宿一","B1V + B2V",337.17],[24435,"Taygeta","昴宿二","B6IV",341.73],[24495,"Nikawiy","","G5",342.4],[24638,"Furud","孙增一","B2.5V",343.6],[25361,"Matza","","A2 V",350.59],[25704,"Uruk","","F8V",353.79],[26185,"Alkaphrah","上台二","A1Vn",358.41],[26314,"Rasalgethi","帝座","M5II",359.6],[26665,"Albireo","辇道增七","K0II+B9V",363.14],[26726,"Lionrock","","G8 IV",363.82],[26900,"Rastaban","天棓三","G2II",365.65],[26921,"Aldulfin","败瓜一","B6III",365.86],[27017,"Alsciaukat","上台增四","K5III",367.18],[27185,"Hunahpú","","K0 III/IV",369.1],[27558,"Alterf","轩辕八","K5III",372.52],[27646,"Alpherg","右更二","G5II",373.45],[27852,"Minchir","柳宿二","K2 III",375.38],[28036,"Giausar","上辅","M0III",377.24],[28612,"Gudja","周增八","M 1- IIIAB",382.67],[28804,"Propus","钺","M3III",384.62],[29164,"Dabih","牛宿一","K0 :II: + A5",388.44],[29255,"Arkab Prior","天渊二","B8 V",389.29],[29372,"Atria","三角形三","K2 II",390.61],[29386,"Electra","昴宿一","B6III",390.81],[29508,"Hadar","马腹一","B1 III",392.01],[29594,"Almach","天大将军一","B8V",392.96],[29613,"Belel","","K0 III",393.09],[29622,"Maasym","赵","K3III",393.23],[29670,"Marsic","晋","G8III",393.85],[29895,"Acrab B","","B2V",395.97],[29957,"Mago","","K1III",396.82],[30097,"Albireo B","","B7V",398.26],[30194,"Aniara","","K 0 III",399.26],[30425,"Atlas","昴宿七","B8III",401.75],[30594,"Alcyone","昴宿六","B7III",403.16],[30697,"Acrab","房宿四","B0.5V",404.16],[30795,"Fumalsamakah","霹雳一","B7 IV/V",404.95],[30814,"Adhara","弧矢七","B2 II",405.16],[31046,"Nahn","轩辕增廿四","K0III",407.49],[31154,"Alula Borealis","下台一","K3III",408.6],[31579,"Illyrian","","G0",413.1],[31822,"Marsic B","晋增五","K2III",415.61],[31831,"Kaus Media","箕宿二","K3 III",415.66],[31927,"Aldhibah","上弼","B6III",416.68],[32194,"Hunor","","F8",419.17],[32783,"Maia","昴宿四","B7III",425.16],[32931,"Kaveh","","G6/8 IV",426.52],[32997,"Sham","左旗一","G0IB",427.17],[33219,"Mouhoun","","K0 III",429.35],[33305,"Muliphein","天狼增四","B8 II",430.18],[33507,"Arcalís","","K0",432.16],[33536,"Polaris","北极星","F7:Ib-IIv SB",432.57],[33556,"Xihe","","K0",432.78],[34363,"Kamuy","","G9III",441.54],[34376,"Celaeno","昴宿增九","B7IV",441.63],[34698,"Tianguan","天关","B4IIIp",444.96],[34753,"Iklil","房宿二","B2 IV/V",445.46],[34857,"Asterope","昴宿三","B8V",446.47],[35208,"Hassaleh","五车一","K3II",449.93],[35250,"Pleione","昴宿增十二","B7P",450.41],[35301,"Formosa","","G9III",450.83],[35635,"Dingolay","","G6 V",454.34],[35720,"Imai","十字架四","B2 IV",455.01],[36356,"Merope","昴宿五","B6IV",461.52],[36414,"Jabbah","键闭","B2IV",462.19],[36637,"Alruba","","B 9 IV",464.16],[36774,"Segin","阁道二","B2pvar",465.69],[37132,"Algenib","壁宿一","B2IV",469.46],[37562,"Paikauhale","心宿三","B0 V",474.06],[38330,"Bosona","","K0 III",482.21],[39017,"Fulu","附路","B2IV",489.31],[39188,"Dschubba","房宿三","B0.2IV",491.2],[39331,"Mirzam","军市一","B1 II/III",492.68],[39505,"Pherkad","太子","A3II-III",494.48],[39791,"Betelgeuse","参宿四","M2IA",497.95],[40564,"Mirfak","天船三","F5IB",506.45],[41962,"Albaldah","建三","F2II/III",522.6],[42383,"Ayeyarwady","","G8/K0 IV",527.27],[42843,"Baekdu","","K0",532.26],[43198,"Mahsati","","K0",536.44],[43908,"Suhail","天记","K4 III",544.5],[44062,"Sadalsuud","虚宿一","G0Ib",546.07],[44314,"Cih","策","B0IV:E",549.08],[44757,"Antares","大火","M1.5 IAB",553.75],[45951,"Piautos","爟二","B9V",568.59],[46184,"Shaula","尾宿八","B1.5 IV + B",571.2],[46267,"Markeb","天社五","B2 IV/V",572.2],[46444,"Felis","","K5 III",574.33],[46582,"Pipirima","尾宿增二","B2 IV",575.92],[46613,"Lesath","尾宿九","B2 IV",576.25],[47172,"Tarazed","河鼓三","K3I-II",583.47],[49097,"Avior","海石一","K3: III + B2",605.11],[49161,"Meleph","积尸增三[鬼宿]","A6III",605.83],[49300,"Hoggar","","G8 IV",607.62],[50894,"Citadelle","","K0",627.01],[52490,"Saiph","参宿六","B0.5 Ia",647.13],[53225,"Sulafat","渐台三","A0P",656.83],[53419,"Sadalmelik","危宿一","G2 Ib",659.55],[55303,"Alfirk","上卫增一","B2IIIv SB",685.2],[55617,"Enif","危宿三","K2Ibvar",689.55],[55803,"Mintaka","参宿三","O9.5 II",692.48],[56149,"Alniyat","心宿一","B1 III",696.91],[58950,"Alnitak","参宿一","O9.5 Ib",736.24],[60958,"Aspidiske","海石二","A8Ib",765.62],[61401,"Tianyi","内厨一","K5",772.1],[62011,"Elkurud","孙二","B(8) IV",781.56],[67058,"Rigel","参宿七","B8 Ia",862.85],[67507,"Mebsuta","井宿五","G8IB",870.29],[69589,"Sheliak","渐台二","B7V+A8P",906.43],[74656,"Miram","天船一","K3IB",998.72],[75328,"La Superba","","N",1012.2],[77808,"Mekbuda","井宿七","F7-G3IB",1061.39],[78681,"Atik","卷舌增七","B1II",1079.15],[78912,"Naos","弧矢增廿二","O5 IAF",1083.57],[78993,"Azmidi","弧矢增十七","G6 IA",1085.05],[79629,"Meissa","觜宿一","O7.5(II)",1098.17],[80709,"Aladfar","辇道增二","B2IV",1120.55],[88046,"Nganurganity","弧矢增二","K4 III",1300.19],[89211,"Menkib","卷舌三","O7",1333.59],[91879,"Deneb","天津四","A2I",1411.93],[92583,"Azelfafage","螣蛇四","B3V",1435.17],[92639,"Red Rectangle","","B9 Ib/II",1436.81],[94510,"Babcock's star","","A0P",1502.88],[97139,"Wezen","弧矢一","F8Ia",1606.68],[97758,"Hatysa","伐三","O9III",1633.31],[99992,"Xamidimura","尾宿一","B1.5IV + B",1741.17],[100622,"Ainalrami","建增六","K1 II",1773.82],[101704,"Sadr","天津一","(F5IAB)",1832.34],[103394,"Arneb","厕一","F0Ib",1939.42],[103909,"Alnilam","参宿二","B0 Ia",1976.7],[104074,"Aludra","弧矢二","B5 IA",1988.76],[107658,"Saclateni","柱二[毕宿]","K4IB-II",2289.78],[113592,"Almaaz","柱一[毕宿]","F0Ia",3301.57],[116466,"Campbell's Hydrogen Star","","WC8",5274.21],[117498,"Cygnus X-1","","B0IB",7347.48]];
+const TRAVEL_LINES=[[29594,10745,3451,3085],[16404,9311,8326,3451,46641,40626,25353],[40626,8224,2418],[10745,4557,45509,57597,8842],[8224,104156],[56657,26948,11595],[39785,50431,7155,6937],[14958,6181,44062,53419,4835,2824,8991,26853,30419,16203],[44062,11876],[53419,10145],[2824,79525],[7899,30419,57330],[47172,52,556,13511,68552,770,2458,52,770,4909],[80365,13219,20807,45640,27123,17105,57495],[8010,1419,1116,7882],[2237,507,13896,35208,5405,8004,2237,4823,507,113592,107658],[784,356,348,7901,2494,14131,4441,14214,348,8830],[2494,3267,7716,642,3267],[55034,1460,2941,9670],[25079,65710,116602,28949,73605,112901],[116602,9011,10155],[9026,5616,8753,23965],[5616,22577],[3239,156],[39331,7,114710,97139,88046,30814,24638],[104074,97139],[7,114043,33305,17430,114043],[17,7695],[63963,29164,3164,661,44680,34458,374,8418,11058,6578,63963],[27261,21249,4018,29610,32984,40544,60403,60958,49097,46388,80543,2204,60958],[32984,28688,117831,117771,118463,3103,40544],[36774,3360,44314,13789,939],[14000,46117,31433,5107,33026,28523,34719,30826,1123,20906,28675],[30826,1121],[2,33026,29508],[31433,16601,118116],[5763,628,712,-1,2469,74133,70196,4385,572,55303,712],[55303,4385],[2170,30591,10334,2527,34763,15437,2170,51590,20255,15810,23,3053,18217,4451,3961,15810],[1331,34567,25149,20777,26509,34567],[3054,885,35082],[12439,2633,18999,18139],[2633,34274],[1088,196,7891],[3407,1014,4438,44945,9614,9140,61090,42535],[29987,4199,2035,6323,8151,14741,27482],[706,21117,6976,2479,6509,21117],[20416,30151,10225,7543,21968,6488,2517,24566,15581],[10225,2517],[18192,35720],[22486,2641],[6624,1790,101704,7029,4576,4626],[91879,101704,5736,30097],[26921,3308,14365,4208,12759,3308],[1471,8271,80348,6586,2680,80348,377,8271],[3957,7034,26900,3166,3957,3140,20613,31927,2793,1663,3282,16502,36739,28036],[20613,136],[3140,6880],[10040,1193,4133],[2734,45325,54888,4747,10240,40895,189,11,5459,29134,620,2628,21072,22297,1080,11935,19707,8976,12531,15201,77,7866,6352,42221,6688,1055,5802],[591,8913,24979],[28804,13806,67507,29477,780,268,15811,1207,77808,3779,1186],[1207,3264],[7863,4858,8945,25947,3316,8945],[22922,25245,15444,9489],[10360,6513,297,3911,20400,22395,14620,819],[297,7956],[3911,26967],[62944,29639,26967,7956,2014,152,5596,25188],[26314,6513],[4254,1018,5058,7642,5938,22411],[5052,21565,40976,27852,8944,5052,6929,4446,15754,9246,16801,3972,14935,5631,5140,21300,4948,3573,20548],[113,12395,6925,5845,12807,1730],[3213,2141,46746,9917,3192,3213],[8291,3465,106684,50260,82028,25310,106684,110081,8291],[82028,46116,54709],[2149,101416,5101,1108,325,7581,2149],[5101,13867,4751,13401],[2722,14783,3208,6992,2722,10157],[8148,702,1798,103394,8363,11725,7220,184,4094],[36906,8363,73468],[16451,1957,9645,7626,11828,26995],[1957,7626],[11395,12823,18311,38570,28631,36681,4029,23790,41101,32348,33236,34471],[38570,32348],[7471,9059,17755,27017,839,5253,12881],[7344,7566,121,7344,61287,53225,69589,7344],[258,3639,53305,54963],[29823,4726,7697,8295,15898,29823],[6302,74982,31674,54637,51853],[31674,29710,5512,110783,70262],[5665,22941,21861,24422,2556,28256,21861],[3536,50536,5725,14005,3536],[20358,6606,1608,20358],[6026,3086,2345,694,2594,8605,7515,3653,34225,2631],[2594,34225,14539,39857,10412,35134],[2345,2631,33873,3945],[48996,169,115562,57890,7096,39791,15730,4471],[61581,74177,65819,131,12614,4471,9244,32048,23389],[67058,105144,55803,15730,79629,39791,58950,52490],[58950,103909,55803],[9100,5629,79,79582,59261,5404,27084,12304,3500,5629,200],[19531,10631,10621,3085,37132,5353,888,11332,2845,55617],[5353,10621,3989,28267,397,3921],[78681,66056,89211,49650,48282,41945,44130,40564,13737,74656,16781,286,4033,2727,21261,21111,21564,57308,2727],[33608,64927,41061,41945],[286,338,48987],[2426,-1,14964,6076,19495,-1,6182,2426],[3059,9687,1358],[30139,8503,22429,30139,30771,27646,16469,6708,10592,26881,25303,5354,9491,20394,3692,561,8328,26215,5467,7582,3512,63078,561],[5467,30795],[44454,123,8380,12980,6456,4437,12075,22400,4437,44454],[27261,45732,14546,24956,78993,46433,1322,78912,80543],[78993,78898,113759,14546],[78912,28880,62832,11849],[7565,1185,43521,3664,7565],[32997,44101,19166],[34418,44101],[5585,6095,31831,1967,-1],[29255,9225,2623,14521,1967],[11054,54215,2430,9121,24052,20919,13427,14521,31831,3321,6095,2623,4115,13427,5623,41962,38251,5125,96055],[5623,29097,100622,13427],[23960,39188,30697],[39188,56149,44757,37562,1337,99992,5455,1815,20385,107778,38435,46184],[56781,6109,9960,9493],[9588,54285,11075,21789,9588],[6745,10092,28612,339,6745,13456,1875,1742,7515],[2631,3216,6026,9150,1269,5444],[32865,18088,24934,26997],[34698,1472,6625,6703,7586,6310,5405],[6703,30873,10444,4643],[10444,12396,579],[30865,18293,4560],[1319,4893,4186,1319],[29372,443,10065,29372],[9548,1863,6062,167,25824,18475,9548],[2226,4608,2414,2348,2226,2307,2236,3483],[2348,10823,31154,273],[10823,5868,9500],[5868,13235],[4608,2061,9374,4104,2414],[2414,40779,552,670],[26185,552],[26255,3123,39505,5164,26255,23313,9430,33536],[2204,46267,99469,4223,3438,1235,43908,80543],[23387,327,15311,408,19570,15497,1738,1280],[3706,9847,408],[19570,1892,13335,5437],[4794,3705,52322,55399,5343,52322,4794],[61607,19447,24099,14810,23019]];
 </script>
 <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
 <script>setTimeout(()=>{if(!window.__skyReady)document.getElementById('where').textContent='Couldn’t load the 3D library. Check your connection and reload.'},15000)</script>
@@ -313,7 +332,7 @@ function makeStars(b64, order) {
   sky.add(pts);
   return pts;
 }
-makeStars(STARS_B64, 0);
+const starPts = makeStars(STARS_B64, 0);
 const deep = makeStars(DEEP_B64, 1);          // ~100,000 fainter Hipparcos stars, drawn only when zoomed in
 deep.visible = false;
 
@@ -456,28 +475,34 @@ planets.renderOrder = 3; planets.frustumCulled = false;
 sky.add(planets);
 
 const MOON_R = 470 * Math.tan(0.259 * D2R);   // scene units for the Moon's 1737 km radius
-const moonTex = new THREE.TextureLoader().load(MOON_JPG); moonTex.anisotropy = 4;
-const moonU = { uTex: { value: moonTex }, uSunW: { value: new THREE.Vector3(1, 0, 0) }, uK: { value: 2.4 }, uEarth: { value: 0.5 },
+const moonTex = new THREE.TextureLoader().load(MOON_JPG); moonTex.anisotropy = 4;   // small built-in map, replaced by NASA's when those files are present
+const moonU = { uTex: { value: moonTex }, uNrm: { value: null }, uHasN: { value: 0 }, uSunW: { value: new THREE.Vector3(1, 0, 0) }, uK: { value: 2.4 }, uEarth: { value: 0.5 },
   uGeo: { value: new THREE.Vector3(0, 0, 1) }, uGeoKm: { value: 384400 }, uAxis: { value: new THREE.Vector3(0, 0, -1) },
   uCenterW: { value: new THREE.Vector3() }, uUmb: { value: 0.0122 }, uPen: { value: 0.0216 } };
 const moon = new THREE.Mesh(new THREE.SphereGeometry(MOON_R, 128, 64), new THREE.ShaderMaterial({
   uniforms: moonU,
-  vertexShader: `varying vec3 vN, vW; varying vec2 vUv;
-    void main(){ vN = normalize(mat3(modelMatrix) * normal); vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-  fragmentShader: `uniform sampler2D uTex; uniform vec3 uSunW, uGeo, uAxis, uCenterW; uniform float uK, uEarth, uGeoKm, uUmb, uPen;
-    varying vec3 vN, vW; varying vec2 vUv;
+  vertexShader: `varying vec3 vN, vE, vNo, vW; varying vec2 vUv;
     void main(){
-      vec3 n = normalize(vN), v = normalize(cameraPosition - vW);
+      vec3 up = normalize(normal), east = normalize(vec3(up.z, 0.0, -up.x) + vec3(1e-6, 0.0, 0.0)), north = cross(up, east);   // surface frame: east, north, up
+      mat3 m = mat3(modelMatrix); vN = m * up; vE = m * east; vNo = m * north;
+      vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `uniform sampler2D uTex, uNrm; uniform vec3 uSunW, uGeo, uAxis, uCenterW; uniform float uK, uEarth, uGeoKm, uUmb, uPen, uHasN;
+    varying vec3 vN, vE, vNo, vW; varying vec2 vUv;
+    void main(){
+      vec3 t = texture2D(uNrm, vUv).xyz * 2.0 - 1.0;                         // relief from NASA's elevation map (east, north, up)
+      vec3 n = normalize(mix(normalize(vN), normalize(vE) * t.x + normalize(vNo) * t.y + normalize(vN) * t.z, uHasN));
+      vec3 v = normalize(cameraPosition - vW);
       float mu0 = max(dot(n, uSunW), 0.0), mu = max(dot(n, v), 0.0);
       float ls = mu0 / (mu0 + mu + 1e-4);                                   // Lommel-Seeliger: dusty regolith, no limb darkening
       // Earth's shadow: angle of this surface point from the shadow axis, seen from Earth's centre
       vec3 P = uGeo * uGeoKm + (vW - uCenterW) * (1737.4 / ${MOON_R.toFixed(6)});
       float th = acos(clamp(dot(normalize(P), uAxis), -1.0, 1.0));
       float pen = clamp((th - uUmb) / (uPen - uUmb), 0.0, 1.0);             // share of the Sun still visible from here
-      vec3 umbra = mix(vec3(0.10, 0.03, 0.012), vec3(0.30, 0.10, 0.04), clamp(th / uUmb, 0.0, 1.0));   // sunlight bent through Earth's air
+      vec3 umbra = mix(vec3(0.025, 0.006, 0.002), vec3(0.09, 0.025, 0.009), clamp(th / uUmb, 0.0, 1.0));   // sunlight bent through Earth's air
       vec3 light = th < uUmb ? umbra : vec3(pen * pen * (3.0 - 2.0 * pen));
-      vec3 a = texture2D(uTex, vUv).rgb;
-      gl_FragColor = vec4(a * (ls * uK * light + uEarth * 0.04 * mu), 1.0);   // + earthshine on the night side
+      vec3 a = pow(texture2D(uTex, vUv).rgb, vec3(2.2));                      // light it in linear units, then encode for the display
+      vec3 c = a * (ls * uK * light + uEarth * 0.008 * mu);                   // + faint earthshine on the night side
+      gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
     }` }));
 const SUN_D = 480, sun = new THREE.Mesh(new THREE.SphereGeometry(SUN_D * Math.tan(0.267 * D2R), 48, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.95, 0.82) }));
 const coronaC = document.createElement('canvas'); coronaC.width = coronaC.height = 256;
@@ -487,6 +512,15 @@ const coronaC = document.createElement('canvas'); coronaC.width = coronaC.height
 const corona = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(coronaC), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
 corona.scale.setScalar(SUN_D * Math.tan(2.2 * D2R)); corona.renderOrder = 4;
 moon.visible = sun.visible = corona.visible = !!Astro;
+// NASA CGI Moon Kit maps (LRO LROC color, LOLA relief), loaded from files next to the page when present
+const texLoader = new THREE.TextureLoader(); let moon8k = 'no';
+texLoader.load('moon_color_4k.jpg', t => { t.anisotropy = 8; moonU.uTex.value = t; renderer.initTexture(t); moonTex.dispose(); }, undefined, () => {});
+texLoader.load('moon_normal_4k.jpg', t => { t.anisotropy = 8; moonU.uNrm.value = t; moonU.uHasN.value = 1; renderer.initTexture(t); }, undefined, () => {});
+function maybeLoad8k() {                         // computers only: the 8K map would use ~170 MB of graphics memory, too much for the headset
+  if (moon8k !== 'no' || vrCapable) return;
+  moon8k = 'loading';
+  texLoader.load('moon_color_8k.jpg', t => { t.anisotropy = 8; const old = moonU.uTex.value; moonU.uTex.value = t; if (old !== moonTex) old.dispose(); moon8k = 'yes'; }, undefined, () => { moon8k = 'failed'; });
+}
 sky.add(moon, sun, corona);
 
 // lunar features (lat, lon east, English, Chinese) shown when zoomed in
@@ -580,23 +614,33 @@ function spriteFrom(cnv, heightDeg, dist, opts = {}) {
 
 const label = spriteFrom(textCanvas([[' ', 40, 600, '#fff']]), 2, 150, { depthTest: false });
 // Label images are drawn and uploaded ahead of time; looking at a new star only swaps which one is shown.
-const labelCache = new Map();
+const labelCache = new Map(), LABEL_MAX = 96;   // least-recently-used, so graphics memory stays small (~27 MB)
 function labelEntry(t) {
   let e = labelCache.get(t.name);
-  if (!e || e.sub !== t.sub) {
-    if (e) e.tex.dispose();
-    const cnv = textCanvas([[t.name, 42, 600, '#f6f2e8'], [t.sub, 32, 500, '#b4c1e0']], 10);
-    e = { sub: t.sub, tex: textTex(cnv), aspect: cnv.width / cnv.height };
-    labelCache.set(t.name, e);
+  if (e && e.sub === t.sub) { labelCache.delete(t.name); labelCache.set(t.name, e); return e; }
+  if (e) { labelCache.delete(t.name); if (label.material.map !== e.tex) e.tex.dispose(); }
+  const cnv = textCanvas([[t.name, 42, 600, '#f6f2e8'], [t.sub, 32, 500, '#b4c1e0']], 10);
+  e = { sub: t.sub, tex: textTex(cnv), aspect: cnv.width / cnv.height };
+  labelCache.set(t.name, e);
+  for (const [k, v] of labelCache) {             // evict the oldest, never the one on screen
+    if (labelCache.size <= LABEL_MAX) break;
+    if (v.tex === label.material.map) continue;
+    v.tex.dispose(); labelCache.delete(k);
   }
   return e;
+}
+let preT = 0;
+function prepareLabel(t, now) {                   // build a label just before your gaze reaches it, at most one every 60 ms
+  if (!t || now - preT < 60) return;
+  const e = labelCache.get(t.name); if (e && e.sub === t.sub) return;
+  preT = now; renderer.initTexture(labelEntry(t).tex);
 }
 function showLabel(t) {
   const e = labelEntry(t), h = 150 * Math.tan(3.4 * D2R);
   label.material.map = e.tex; label.userData.w = h * e.aspect; label.userData.h = h; label.userData.sub = t.sub;
 }
-function prewarmLabels() {                       // a few per tick so loading never blocks a frame for long
-  const list = targets.slice(); let i = 0;
+function prewarmLabels() {                       // the brightest ones up front, a few per tick
+  const list = targets.slice(0, 64); let i = 0;
   const step = () => {
     for (let k = 0; k < 6 && i < list.length; k++, i++) renderer.initTexture(labelEntry(list[i]).tex);
     if (i < list.length) setTimeout(step, 16);
@@ -622,7 +666,7 @@ async function buildTextLabels() {
   });
   for (const [lat, lon, en, zh] of MOON_FEATURES) {
     const sp = spriteFrom(textCanvas([[en, 40, 500, '#ffe7b0'], [zh, 34, 500, '#f3d79a']], 8), 0.03, 470, { depthTest: false });
-    sp.position.copy(moonLocal(lat, lon, MOON_R * 1.01)); sp.userData.n = moonLocal(lat, lon, 1); sp.renderOrder = 7;
+    sp.position.copy(moonLocal(lat, lon, MOON_R * 1.01)); sp.userData.n = moonLocal(lat, lon, 1); sp.userData.aspect = sp.scale.x / sp.scale.y; sp.renderOrder = 7;
     moonLabels.add(sp); renderer.initTexture(sp.material.map);
   }
   prewarmLabels();
@@ -635,14 +679,15 @@ const hudTex = new THREE.CanvasTexture(hudC); hudTex.minFilter = THREE.LinearFil
 const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.547), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, depthTest: false, depthWrite: false }));
 hud.renderOrder = 10; hud.visible = false; scene.add(hud);
 let hudUntil = 0, helpUntil = 0, hudKey = '', hudDrawT = 0;
-const HELP = ['Right trigger: lines · Grip: ground · Right stick ↔ time ↕ brightness', 'A: this panel · B: speed (real, 1 min/s, 10 min/s, 1 h/s) · R-click: now',
+const HELP = ['Right trigger: lines · Grip: ground · Right stick ↔ time ↕ brightness', 'A: panel · hold A: interstellar travel · B: speed (real … 1 h/s)',
   'X: telescope on what you look at · left stick aims · right stick ↕ zooms', 'Left trigger: sound · Y: air glow · left stick ↔ turn · L-click: night eyes'];
 const adaptLine = () => S.adapt && adaptF < 0.97 ? `Eyes adapting to the dark · ${Math.round(adaptF * 100)}%` : '';
 function drawHud(now) {
-  const help = now < helpUntil, rows = [[statusTime(), 46, 600, '#eef1f8'], [statusPlace(), 34, 500, '#aab6d2']];
+  const help = now < helpUntil, rows = TR.on ? [[travelLines()[0], 40, 600, '#eef1f8'], [travelLines()[1], 32, 500, '#aab6d2']]
+    : [[statusTime(), 46, 600, '#eef1f8'], [statusPlace(), 34, 500, '#aab6d2']];
   if (adaptLine()) rows.push([adaptLine(), 32, 500, '#d2c493']);
   if (tel.on) rows.push([`Telescope ${Math.round(26 / tel.fov)}×  ·  ${tel.fov < 1 ? tel.fov.toFixed(2) : tel.fov.toFixed(1)}° field`, 32, 500, '#9fd8f0']);
-  if (help) { renderLines().forEach(l => rows.push([l, 28, 500, '#a6e0d0'])); HELP.forEach(h => rows.push([h, 27, 500, '#ffc46b'])); }
+  if (help) { renderLines().forEach(l => rows.push([l, 28, 500, '#a6e0d0'])); (TR.on ? TRAVEL_HELP : HELP).forEach(h => rows.push([h, 27, 500, '#ffc46b'])); }
   const key = rows.map(r => r[0]).join('|');
   if (key === hudKey || (now - hudDrawT < 250 && hudKey)) return;   // each redraw re-uploads the panel, so keep them rare
   hudKey = key; hudDrawT = now;
@@ -680,6 +725,7 @@ const statusTime = () => new Date(simMs()).toLocaleString(undefined, { month: 's
 const statusPlace = () => `${S.place} · ${Math.abs(S.lat).toFixed(2)}° ${S.lat >= 0 ? 'N' : 'S'}, ${Math.abs(S.lon).toFixed(2)}° ${S.lon >= 0 ? 'E' : 'W'}`;
 let domKey = '';
 function updateDom() {
+  if (TR.on) { const [a, b] = travelLines(), k2 = a + ' · ' + b; if (k2 !== domKey) { $('where').textContent = a; $('tInfo').textContent = b; domKey = k2; } return; }
   const k = statusPlace() + ' · ' + statusTime() + (adaptLine() ? ' · eyes ' + Math.round(adaptF * 100) + '%' : '');
   if (k !== domKey) { $('where').textContent = k; domKey = k; }
 }
@@ -688,8 +734,9 @@ function updateDom() {
 const btn = { lines: $('bLines'), ground: $('bGround'), air: $('bAir'), adapt: $('bAdapt'), sound: $('bSound') };
 function setToggle(k, v) {
   S[k] = v; btn[k].setAttribute('aria-pressed', v);
-  lines.visible = conNames.visible = S.lines;
-  ground.visible = horizon.visible = S.ground;
+  lines.visible = conNames.visible = S.lines && !TR.on;
+  if (TR.lineObj) TR.lineObj.visible = S.lines && TR.on;
+  ground.visible = horizon.visible = S.ground && !TR.on;
   airU.uOn.value = S.air ? 1 : 0; starU.uExt.value = S.air ? 1 : 0;
   if (k === 'adapt' && v) adaptT = 0;          // turning night eyes on starts the 15-minute adaptation again
   if (k === 'sound') setSound(v);
@@ -773,6 +820,12 @@ $('gain').oninput = e => { S.gain = Math.exp(+e.target.value); };
 addEventListener('keydown', e => {
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
   const k = e.key.toLowerCase();
+  if (k === 't') { setTravel(!TR.on); return; }
+  if (TR.on) {
+    if (k === 'g') $('tGo').click(); else if (k === 'h') goHome(); else if (k === 'b') $('tBig').click(); else if (k === 'v') $('tWarp').click();
+    else if (k === '[') setCruise(0.25); else if (k === ']') setCruise(4); else if (k === 'l') setToggle('lines', !S.lines);
+    return;
+  }
   if (k === 'l') setToggle('lines', !S.lines); else if (k === 'g') setToggle('ground', !S.ground);
   else if (k === 'a') setToggle('air', !S.air); else if (k === 'n') setToggle('adapt', !S.adapt);
   else if (k === 's') setToggle('sound', !S.sound); else if (k === 'm') $('bMoon').click();
@@ -857,9 +910,11 @@ function renderLines() {
 
 // ---------- VR session ----------
 const vrBtn = $('vr'), note = t => { $('vrnote').textContent = t; };
+let vrCapable = true;                            // assume a headset until checked, so the 8K map never loads early on one
 async function setupVR() {
   let ok = false;
   try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch (e) {}
+  vrCapable = ok;
   if (!ok) {
     vrBtn.textContent = 'VR not available here';
     note(navigator.xr ? 'This page can’t start VR inside this frame. Open your own hosted copy directly in the Quest Browser.'
@@ -928,9 +983,9 @@ function renderTelescope(c) {
   const a = toWorld(tel.aim);
   tel.cam.fov = tel.fov; tel.cam.updateProjectionMatrix();
   tel.cam.position.copy(c); tel.cam.up.copy(tel.up); tel.cam.lookAt(c.x + a[0], c.y + a[1], c.z + a[2]); tel.cam.updateMatrixWorld();
-  const hidden = [telWin, hud, label, ring].map(o => [o, o.visible]);
+  const hidden = [telWin, hud, label, ring, trPanel, warp].map(o => [o, o.visible]);
   hidden.forEach(([o]) => { o.visible = false; });
-  setZoomDetail(tel.size / 2 / Math.tan(tel.fov * D2R / 2) * D2R, tel.cam.position);
+  if (!TR.on) setZoomDetail(tel.size / 2 / Math.tan(tel.fov * D2R / 2) * D2R, tel.cam.position);
   const vh = starU.uViewH.value, av = starU.uAV.value; starU.uViewH.value = tel.size; starU.uAV.value = 0;
   const prevRT = renderer.getRenderTarget(); renderer.xr.enabled = false;
   renderer.setRenderTarget(tel.rt); renderer.render(scene, tel.cam); renderer.setRenderTarget(prevRT);
@@ -945,21 +1000,343 @@ function setZoomDetail(ppd, camPos) {
   if (moonLabels.visible) for (const sp of moonLabels.children) {
     sp.getWorldPosition(tmpV); tmpV2.copy(sp.userData.n).applyQuaternion(moon.getWorldQuaternion(moonQ));
     sp.visible = tmpV2.dot(tmpV.sub(camPos).negate().normalize()) > 0.3;   // only on the side facing you
+    const h = 470 * Math.tan(Math.max(0.03, 24 / ppd) * D2R) / MOON_R / 1;    // about 24 px tall however far you zoom
+    sp.scale.set(h * MOON_R * sp.userData.aspect, h * MOON_R, 1);
   }
 }
 
+// ---------- interstellar travel: fly through a 3D map of 118,641 stars ----------
+const PC_LY = 3.26156, C_PC = 9.7156e-9, AU_PC = 4.8481e-6, RSUN_PC = 2.2545e-8;
+const TR = { on: false, loading: false, P: null, abs: null, ci: null, pts: null, lineObj: null, lineSeg: [], grid: new Map(),
+  ship: [0, 0, 0], vel: [0, 0, 0], cruise: 0.3, push: 0, auto: null, depMs: 0, home: [0, 0, 0], exag: 1, expo: 1, targets: [], near: [], aimW: null };
+const TRAVEL_VS = `
+attribute float aAbs; attribute vec3 aCol;
+uniform vec3 uShipHi, uShipLo, uCenter; uniform mat3 uRot; uniform float uGain, uViewH, uNear;
+varying vec3 vCol; varying float vI, vPx;
+void main(){
+  vec3 rel = (position - uShipHi) - uShipLo;                            // parsecs from the ship (split precision)
+  float d = max(length(rel), 1e-12);
+  vec3 wp = uCenter + uRot * (rel / d) * 500.0;                         // drawn on a far sphere: real directions, real parallax
+  gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+  float ppd = projectionMatrix[1][1] * uViewH * 0.5 * 0.0174533;
+  float zoomG = 2.0 * log(max(1.0, ppd / 32.0)) * 0.4342945;
+  float m = aAbs + 5.0 * log(d / 10.0) * 0.4342945 - zoomG;             // apparent magnitude from where you are
+  float I = uGain * pow(10.0, -0.4 * (m - 6.5));
+  vI = min(pow(I, 0.38) * 0.13, 1.0);
+  float sizeDeg = min(0.085 + 0.024 * log2(1.0 + I), 0.32);
+  vPx = clamp(sizeDeg * clamp(ppd, 20.0, 32.0), 2.5, 12.0);
+  gl_PointSize = (I < 0.02 || d < uNear) ? 0.0 : vPx;                   // close stars are drawn as 3D suns instead
+  vCol = aCol;
+}`;
+const travelU = { uShipHi: { value: new THREE.Vector3() }, uShipLo: { value: new THREE.Vector3() }, uRot: { value: new THREE.Matrix3() },
+  uCenter: starU.uCenter, uViewH: starU.uViewH, uGain: { value: 1 }, uNear: { value: 0.03 } };
+const travelMat = new THREE.ShaderMaterial({ uniforms: travelU, vertexShader: TRAVEL_VS, fragmentShader: STAR_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+
+// a few nearby stars rendered as glowing 3D suns
+const SUN_VS = `varying vec3 vO, vNw, vW; void main(){ vO = position; vNw = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const SUN_FS = `uniform vec3 uColor; uniform float uTime; varying vec3 vO, vNw, vW;
+  float hs(vec3 p){ p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float vn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hs(i), hs(i + vec3(1,0,0)), f.x), mix(hs(i + vec3(0,1,0)), hs(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(hs(i + vec3(0,0,1)), hs(i + vec3(1,0,1)), f.x), mix(hs(i + vec3(0,1,1)), hs(i + vec3(1,1,1)), f.x), f.y), f.z); }
+  void main(){
+    vec3 n = normalize(vNw), v = normalize(cameraPosition - vW), p = normalize(vO);
+    float mu = max(dot(n, v), 0.0);
+    float limb = 1.0 - 0.62 * (1.0 - mu) - 0.18 * (1.0 - mu) * (1.0 - mu); // quadratic limb darkening
+    float g = vn(p * 70.0 + uTime * 0.07) * 0.55 + vn(p * 170.0 - uTime * 0.05) * 0.3 + vn(p * 23.0 + uTime * 0.02) * 0.15;   // granulation
+    vec3 c = uColor * limb * (0.82 + 0.32 * g);
+    c = 1.2 * c / (1.0 + 0.25 * c);                                       // soft shoulder: the centre stays below white, so surface detail shows
+    gl_FragColor = vec4(c, 1.0);
+  }`;
+const glowC = document.createElement('canvas'); glowC.width = glowC.height = 256;
+{ const x = glowC.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.08, 'rgba(255,255,255,0.55)'); g.addColorStop(0.3, 'rgba(255,255,255,0.12)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256); }
+const glowTex = new THREE.CanvasTexture(glowC);
+const sunPool = [0, 1, 2, 3].map(() => {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 48), new THREE.ShaderMaterial({ uniforms: { uColor: { value: new THREE.Color() }, uTime: { value: 0 } }, vertexShader: SUN_VS, fragmentShader: SUN_FS }));
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+  mesh.renderOrder = 2; glow.renderOrder = 3; mesh.visible = glow.visible = false; mesh.frustumCulled = false; scene.add(mesh, glow);
+  return { mesh, glow };
+});
+
+const fmtLy = ly => ly < 0.005 ? (ly * 63241).toPrecision(ly * 63241 < 10 ? 2 : 3) + ' AU' : ly < 100 ? ly.toFixed(ly < 10 ? 2 : 1) + ' ly' : Math.round(ly).toLocaleString() + ' ly';
+function fmtSpeed(pcps) {
+  const c = pcps / C_PC, lys = pcps * PC_LY;
+  if (c < 0.995) return (c * 100).toPrecision(2) + '% of light speed';
+  if (lys < 0.1) return Math.round(c).toLocaleString() + '× light speed';
+  return (lys < 10 ? lys.toFixed(2) : Math.round(lys).toLocaleString()) + ' ly/s (' + (c >= 1e9 ? (c / 1e9).toFixed(1) + ' billion' : c >= 1e6 ? Math.round(c / 1e6) + ' million' : Math.round(c).toLocaleString()) + '× light)';
+}
+function describeStar(sp, absM) {                // "white main-sequence star · 25× Sun" from spectral type and absolute magnitude
+  const c = (sp || '').toUpperCase().match(/^[OBAFGKM]/), lc = (sp || '').toUpperCase().match(/(IA|IB|III|II|IV|V|I)(?![A-Z])/);
+  const col = c ? { O: 'blue', B: 'blue-white', A: 'white', F: 'yellow-white', G: 'yellow', K: 'orange', M: 'red' }[c[0]] : '';
+  const kind = /^D/i.test(sp || '') ? 'white dwarf' : lc ? { IA: 'supergiant', IB: 'supergiant', I: 'supergiant', II: 'bright giant', III: 'giant', IV: 'subgiant', V: c && c[0] === 'M' ? 'dwarf' : 'main-sequence star' }[lc[1]] : 'star';
+  const L = 10 ** (-0.4 * (absM - 4.83));
+  const lum = L >= 1.5 ? (L < 100 ? L.toFixed(L < 10 ? 1 : 0) : Math.round(L).toLocaleString()) + '× the Sun' : L > 0.7 ? 'like the Sun' : (L < 0.01 ? L.toPrecision(1) : L.toFixed(2)) + '× the Sun';
+  return [col && kind !== 'white dwarf' ? col + ' ' + kind : kind, lum];
+}
+const tempOf = bv => 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
+const starPos = i => [TR.P[i * 3], TR.P[i * 3 + 1], TR.P[i * 3 + 2]];
+function starRadius(i) {                          // from luminosity and colour temperature (Stefan-Boltzmann), in parsecs
+  const T = tempOf(TR.ci[i]), L = 10 ** (-0.4 * (TR.abs[i] - 4.83));
+  return Math.sqrt(L) * (5772 / T) ** 2 * RSUN_PC;
+}
+const cellKey = (x, y, z) => Math.floor(x * 2) + ',' + Math.floor(y * 2) + ',' + Math.floor(z * 2);   // 0.5 pc cells
+
+async function loadTravel() {
+  if (TR.P) return true;
+  if (TR.loading) return false;
+  TR.loading = true; $('tInfo').textContent = 'Loading the 3D star map (3.2 MB)…';
+  try {
+    // base64 text, so any static host (including claude.ai) serves it
+    const r = await fetch('stars3d.txt'); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const bin = atob((await r.text()).trim()), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const f = new Float32Array(u8.buffer), n = f.length / 5;
+    const P = new Float32Array(n * 3), col = new Float32Array(n * 3), abs = new Float32Array(n), ci = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      P[i * 3] = f[i * 5]; P[i * 3 + 1] = f[i * 5 + 1]; P[i * 3 + 2] = f[i * 5 + 2]; abs[i] = f[i * 5 + 3]; ci[i] = f[i * 5 + 4];
+      col.set(bvColor(ci[i]), i * 3);
+      const k = cellKey(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); let a = TR.grid.get(k); if (!a) TR.grid.set(k, a = []); a.push(i);
+    }
+    Object.assign(TR, { P, abs, ci });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    g.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('aAbs', new THREE.BufferAttribute(abs, 1));
+    TR.pts = new THREE.Points(g, travelMat); TR.pts.frustumCulled = false; TR.pts.renderOrder = 1; TR.pts.visible = false; scene.add(TR.pts);
+    for (const pl of TRAVEL_LINES) for (let k = 0; k + 1 < pl.length; k++) if (pl[k] >= 0 && pl[k + 1] >= 0) TR.lineSeg.push(pl[k], pl[k + 1]);
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TR.lineSeg.length * 3), 3));
+    TR.lineObj = new THREE.LineSegments(lg, lines.material.clone()); TR.lineObj.frustumCulled = false; TR.lineObj.renderOrder = 2; TR.lineObj.visible = false; scene.add(TR.lineObj);
+    TR.targets = TRAVEL_NAMES.map(([i, en, zh, sp, ly]) => { const [kind, lum] = describeStar(sp, abs[i]);
+      return { i, name: zh ? en + '  ' + zh : en, v: [0, 0, 1], m: 99, d: 0,
+        sub: i === 0 ? 'our star · yellow main-sequence star · home' : kind + ' · ' + lum + ' · ' + fmtLy(ly) + ' from the Sun' }; });
+    // labels for travel stars are prepared as your gaze approaches them
+    return true;
+  } catch (e) {
+    $('tInfo').textContent = 'Couldn’t load stars3d.txt (' + e.message + '). Put it next to this page.';
+    return false;
+  } finally { TR.loading = false; }
+}
+
+async function setTravel(on) {
+  if (on === TR.on) return;
+  if (on) {
+    $('travelBox').classList.add('on');
+    if (!(await loadTravel())) return;
+    TR.depMs = simMs(); S.speed = 1; $('speed').value = '1';
+    const e = Astro ? Astro.HelioVector('Earth', new Date(TR.depMs)) : { x: 1, y: 0, z: 0 };   // start where Earth is
+    TR.home = [e.x * AU_PC, e.y * AU_PC, e.z * AU_PC]; TR.ship = TR.home.slice(); TR.vel = [0, 0, 0]; TR.auto = null; TR.push = 0; setBig(false);
+    if (tel.on) toggleTelescope();
+  } else { TR.auto = null; $('travelBox').classList.remove('on'); }
+  TR.on = on; $('bTravel').setAttribute('aria-pressed', on); trPanel.visible = warp.visible = false;
+  for (const o of [starPts, planets, moon, sun, corona, air, markers]) o.visible = !on;
+  if (!on) moon.visible = sun.visible = corona.visible = !!Astro;
+  TR.pts.visible = on;
+  sunPool.forEach(p => { p.mesh.visible = p.glow.visible = false; });
+  target = null;
+  setToggle('lines', S.lines);                    // re-applies ground, lines and constellation visibility for the mode
+  showHud(6, on);
+}
+function flyTo(t) {                               // autopilot: exponential approach, stopping where the star looks ~16° wide
+  if (!t || t.i === undefined) return;
+  if (t.i === 0) return goHome();
+  const S3 = starPos(t.i), dir = [TR.ship[0] - S3[0], TR.ship[1] - S3[1], TR.ship[2] - S3[2]], d = Math.hypot(...dir) || 1;
+  const vd = Math.max(starRadius(t.i) * TR.exag / Math.sin(8 * D2R), 3e-9);
+  TR.auto = { i: t.i, name: t.name, home: false, t: 0, stop: vd, dest: [S3[0] + dir[0] / d * vd, S3[1] + dir[1] / d * vd, S3[2] + dir[2] / d * vd] };
+  showHud(3);
+}
+// a 300x Sun would swallow Earth's orbit, so going home switches Big stars off
+function setBig(on) { TR.exag = on ? 300 : 1; $('tBig').setAttribute('aria-pressed', on); }
+function goHome() { setBig(false); TR.auto = { i: 0, name: 'Earth', home: true, t: 0, stop: Math.hypot(...TR.home), dest: TR.home.slice() }; showHud(3); }
+
+const tmpAim = new THREE.Vector3();
+function travelStep(dt, now, c) {
+  // --- motion: autopilot or manual thrust toward where you point/look
+  if (TR.auto) {
+    const a = TR.auto; a.t += dt;
+    const rem = [a.dest[0] - TR.ship[0], a.dest[1] - TR.ship[1], a.dest[2] - TR.ship[2]], d = Math.hypot(...rem);
+    const k = Math.min(1, (Math.min(1, a.t / 1.6) ** 2) * (1 - Math.exp(-dt / 1.05)));   // ease in, then shrink the gap ~60%/s
+    for (let j = 0; j < 3; j++) { TR.ship[j] += rem[j] * k; TR.vel[j] = rem[j] * k / Math.max(dt, 1e-4); }
+    // going home hands over to the Earth view about 0.2 AU out
+    if (d < (a.home ? 1e-6 : a.stop * 0.004 + 1e-13)) { TR.auto = null; TR.vel = [0, 0, 0]; if (a.home) { setTravel(false); return; } showHud(3); }
+  } else {
+    fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    const aw = TR.aimW || fwd, dir = toLocal(aw), goal = dir.map(v => v * TR.push * TR.cruise);
+    const kk = 1 - Math.exp(-dt / 0.45);
+    for (let j = 0; j < 3; j++) { TR.vel[j] += (goal[j] - TR.vel[j]) * kk; TR.ship[j] += TR.vel[j] * dt; }
+  }
+  // --- precision split for the GPU
+  for (let j = 0; j < 3; j++) { const hi = Math.fround(TR.ship[j]); travelU.uShipHi.value.setComponent(j, hi); travelU.uShipLo.value.setComponent(j, TR.ship[j] - hi); }
+  travelU.uRot.value.set(R[0], R[1], R[2], R[3], R[4], R[5], R[6], R[7], R[8]);
+  // --- nearby stars as 3D suns (search the 0.5 pc grid around the ship)
+  const nearR = 0.03 * Math.max(1, TR.exag / 30); travelU.uNear.value = nearR;
+  const [sx, sy, sz] = TR.ship, span = Math.ceil(nearR * 2), cx = Math.floor(sx * 2), cy = Math.floor(sy * 2), cz = Math.floor(sz * 2);
+  const near = [];
+  for (let ix = -span; ix <= span; ix++) for (let iy = -span; iy <= span; iy++) for (let iz = -span; iz <= span; iz++) {
+    const a = TR.grid.get((cx + ix) + ',' + (cy + iy) + ',' + (cz + iz)); if (!a) continue;
+    for (const i of a) { const d = Math.hypot(TR.P[i * 3] - sx, TR.P[i * 3 + 1] - sy, TR.P[i * 3 + 2] - sz); if (d < nearR) near.push([d, i]); }
+  }
+  near.sort((p, q) => p[0] - q[0]);
+  let mBright = 99;
+  sunPool.forEach((p, k) => {
+    const e = near[k]; p.mesh.visible = p.glow.visible = !!e; if (!e) return;
+    let [d, i] = e; const Rv = starRadius(i) * TR.exag;
+    if (d < Rv * 1.05) {                         // don't fly into a star: ease back out to its surface
+      const dir = [(sx - TR.P[i * 3]) / d, (sy - TR.P[i * 3 + 1]) / d, (sz - TR.P[i * 3 + 2]) / d];
+      for (let j = 0; j < 3; j++) TR.ship[j] = TR.P[i * 3 + j] + dir[j] * Rv * 1.05;
+      d = Rv * 1.05; TR.vel = [0, 0, 0];
+    }
+    const w = toWorld([(TR.P[i * 3] - TR.ship[0]) / d, (TR.P[i * 3 + 1] - TR.ship[1]) / d, (TR.P[i * 3 + 2] - TR.ship[2]) / d]);
+    const ang = Math.asin(Math.min(0.98, Rv / d)), D = 300, r = D * Math.tan(ang);
+    p.mesh.position.set(c.x + w[0] * D, c.y + w[1] * D, c.z + w[2] * D); p.mesh.scale.setScalar(Math.max(r, 1e-4));
+    const col = bvColor(TR.ci[i]), cs = col.map(x => 1 - (1 - x) * 1.7);   // up close, colours are stronger than in the star field
+    p.mesh.material.uniforms.uColor.value.setRGB(Math.max(0.05, cs[0]), Math.max(0.05, cs[1]), Math.max(0.05, cs[2])); p.mesh.material.uniforms.uTime.value = now / 1000;
+    const m = TR.abs[i] + 5 * Math.log10(Math.max(d, 1e-12) / 10); mBright = Math.min(mBright, m);
+    const gdeg = Math.min(50, ang / D2R * 3.2 + 0.9 * 10 ** (-0.16 * (m + 1)));
+    p.glow.position.copy(p.mesh.position).addScaledVector(tmpAim.set(-w[0], -w[1], -w[2]), r * 1.02);
+    p.glow.scale.setScalar(D * Math.tan(Math.min(80, gdeg) * D2R)); p.glow.material.color.setRGB(col[0], col[1], col[2]);
+    p.glow.material.opacity = Math.min(1, Math.max(0, (3.5 - m) / 4));
+  });
+  TR.near = near;
+  // --- eyes adapt to a nearby sun: the star field dims next to a bright star
+  const goal = mBright < -6 ? Math.max(0.22, 10 ** (0.1 * (mBright + 6))) : 1;
+  TR.expo += (goal - TR.expo) * (1 - Math.exp(-dt / 0.8));
+  travelU.uGain.value = S.gain * TR.expo;
+  // --- named targets follow parallax; constellation figures distort in 3D
+  for (const t of TR.targets) {
+    const i = t.i, dx = TR.P[i * 3] - sx, dy = TR.P[i * 3 + 1] - sy, dz = TR.P[i * 3 + 2] - sz, d = Math.hypot(dx, dy, dz) || 1e-12;
+    t.v[0] = dx / d; t.v[1] = dy / d; t.v[2] = dz / d; t.d = d; t.m = TR.abs[i] + 5 * Math.log10(d / 10);
+  }
+  if (TR.lineObj.visible) {
+    const pos = TR.lineObj.geometry.attributes.position.array;
+    for (let k = 0; k < TR.lineSeg.length; k++) {
+      const i = TR.lineSeg[k], dx = TR.P[i * 3] - sx, dy = TR.P[i * 3 + 1] - sy, dz = TR.P[i * 3 + 2] - sz, d = Math.hypot(dx, dy, dz) || 1e-12;
+      const w = toWorld([dx / d, dy / d, dz / d]); pos[k * 3] = c.x + w[0] * 490; pos[k * 3 + 1] = c.y + w[1] * 490; pos[k * 3 + 2] = c.z + w[2] * 490;
+    }
+    TR.lineObj.geometry.attributes.position.needsUpdate = true;
+    // far from home the figures all fold back toward the Sun: keep them as a faint hint
+    TR.lineObj.material.opacity = 0.3 - 0.2 * THREE.MathUtils.smoothstep(Math.hypot(sx, sy, sz), 60, 400);
+  }
+}
+const trC = document.createElement('canvas'); trC.width = 1024; trC.height = 136;
+const trTex = new THREE.CanvasTexture(trC); trTex.minFilter = THREE.LinearFilter; trTex.generateMipmaps = false;
+const trPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.12), new THREE.MeshBasicMaterial({ map: trTex, transparent: true, depthTest: false, depthWrite: false }));
+trPanel.renderOrder = 10; trPanel.visible = false; scene.add(trPanel);
+let trKey = '', trT = 0;
+function updateTravelPanel(now, xr) {
+  const moving = TR.auto || Math.hypot(...TR.vel) > 1e-13;
+  trPanel.visible = xr && TR.on && !hud.visible && (moving || now - trT < 2500);
+  if (!trPanel.visible) return;
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+  if (f.angleTo(trPanel.position.clone().sub(camera.position)) > 0.7 || !trPanel.userData.placed) {
+    trPanel.position.copy(camera.position).addScaledVector(f, 1.6).addScaledVector(u, -0.55); trPanel.up.copy(u); trPanel.lookAt(camera.position); trPanel.userData.placed = true;
+  }
+  if (now - trT < 250) return;
+  const l = travelLines(), key = l.join('|'); if (key === trKey) return; trKey = key; trT = now;
+  const x = trC.getContext('2d'); x.clearRect(0, 0, 1024, 136);
+  x.fillStyle = 'rgba(7,11,24,.82)'; x.beginPath(); x.roundRect(4, 4, 1016, 128, 24); x.fill();
+  x.textBaseline = 'top'; x.font = `600 36px ${FONT}`; x.fillStyle = '#eef1f8'; x.fillText(l[0], 28, 18);
+  x.font = `500 30px ${FONT}`; x.fillStyle = '#9fd8f0'; x.fillText(l[1], 28, 74);
+  trTex.needsUpdate = true;
+}
+const travelLines = () => {
+  const ds = Math.hypot(...TR.ship) * PC_LY, v = Math.hypot(...TR.vel);
+  const l1 = 'Interstellar travel · ' + (ds < 0.001 ? 'at Earth' : fmtLy(ds) + ' from the Sun');
+  let l2;
+  if (TR.auto) { const rem = Math.hypot(TR.auto.dest[0] - TR.ship[0], TR.auto.dest[1] - TR.ship[1], TR.auto.dest[2] - TR.ship[2]) * PC_LY;
+    l2 = 'Autopilot → ' + TR.auto.name + ' · ' + fmtLy(rem) + ' to go · ' + fmtSpeed(v); }
+  else l2 = (v > 1e-12 ? 'Speed ' + fmtSpeed(v) + ' · ' : '') + 'cruise ' + fmtSpeed(TR.cruise);
+  return [l1, l2];
+};
+const TRAVEL_HELP = ['Right trigger: fly where you point · left trigger: back · right stick ↕ cruise speed', 'X: autopilot to the star you look at · Y: home to Earth · B: big stars · R-click: warp lines',
+  'Grip: 3D constellation lines · left stick ↔ turn · hold A: leave travel'];
+
+const WARP_N = 650, warpP = new Float32Array(WARP_N * 3).map(() => Math.random() * 2 - 1);
+const warpGeo = new THREE.BufferGeometry(); warpGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(WARP_N * 6), 3));
+const warpMat = new THREE.LineBasicMaterial({ color: new THREE.Color(0.55, 0.65, 0.9), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+const warp = new THREE.LineSegments(warpGeo, warpMat); warp.frustumCulled = false; warp.renderOrder = 2; warp.visible = false; scene.add(warp);
+TR.warp = true;
+const warpV = new THREE.Vector3();
+function updateWarp(dt, c) {
+  const v = Math.hypot(...TR.vel), lv = Math.log10(Math.max(v, 1e-14) / C_PC);   // log of speed in units of light speed
+  const a = TR.warp ? THREE.MathUtils.smoothstep(lv, 2.5, 6.5) * 0.36 : 0;
+  warp.visible = TR.on && a > 0.01; warpMat.opacity = a; if (!warp.visible) return;
+  const w = toWorld(TR.vel.map(x => x / v)); warpV.set(w[0], w[1], w[2]);
+  const L = 60, sp = (8 + 30 * THREE.MathUtils.clamp((lv - 2.5) / 5, 0, 1)) / L, len = 0.03 + 0.36 * THREE.MathUtils.clamp((lv - 3) / 5, 0, 1);
+  const pos = warpGeo.attributes.position.array;
+  for (let k = 0; k < WARP_N; k++) {
+    for (let j = 0; j < 3; j++) { let q = warpP[k * 3 + j] - warpV.getComponent(j) * sp * dt; if (q < -1) q += 2; if (q > 1) q -= 2; warpP[k * 3 + j] = q; }
+    const x = warpP[k * 3], y = warpP[k * 3 + 1], z = warpP[k * 3 + 2];
+    if (x * x + y * y + z * z < 0.02) { pos.fill(0, k * 6, k * 6 + 6); continue; }   // keep streaks out of your face
+    pos[k * 6] = c.x + x * L; pos[k * 6 + 1] = c.y + y * L; pos[k * 6 + 2] = c.z + z * L;
+    pos[k * 6 + 3] = c.x + (x - warpV.x * len) * L; pos[k * 6 + 4] = c.y + (y - warpV.y * len) * L; pos[k * 6 + 5] = c.z + (z - warpV.z * len) * L;
+  }
+  warpGeo.attributes.position.needsUpdate = true;
+}
+
+// desktop travel controls
+const keys = new Set();
+addEventListener('keydown', e => { if (TR.on && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) keys.add(e.key.toLowerCase()); });
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+let holdDir = 0;
+for (const [id, dir] of [['tFwdHold', 1], ['tBackHold', -1]]) {
+  const b = $(id); b.addEventListener('pointerdown', e => { holdDir = dir; b.setPointerCapture(e.pointerId); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => { holdDir = 0; });
+}
+const setCruise = f => { TR.cruise = Math.min(300, Math.max(1e-9, TR.cruise * f)); };
+$('tSlower').onclick = () => setCruise(0.25); $('tFaster').onclick = () => setCruise(4);
+$('tGo').onclick = () => { if (target && target.i !== undefined) flyTo(target); else $('tHint').textContent = 'Look at a named star first (its name appears), then Fly to target.'; };
+$('tHome').onclick = goHome;
+$('tBig').onclick = () => { setBig(TR.exag === 1); showHud(2.5); };
+$('bTravel').onclick = () => setTravel(!TR.on);
+$('tWarp').onclick = () => { TR.warp = !TR.warp; $('tWarp').setAttribute('aria-pressed', TR.warp); };
+window.__TR = TR; window.__flyTo = name => { const t = TR.targets.find(t => t.name.split('  ')[0] === name); if (t) { target = t; flyTo(t); } return !!t; };
+
 // ---------- controllers ----------
 const prevBtn = {}; let snapArmed = true;
-function pollXR(dt) {
+let aDown = 0, aFired = false;
+function pollXR(dt, frame) {
   const s = renderer.xr.getSession(); if (!s) return;
+  TR.push = 0; TR.aimW = null;
   for (const src of s.inputSources) {
     const gp = src.gamepad; if (!gp) continue;
     const hand = src.handedness, ax = gp.axes, sx = ax[2] || 0, sy = ax[3] || 0;
     const edge = i => { const k = hand + i, p = !!gp.buttons[i]?.pressed, e = p && !prevBtn[k]; prevBtn[k] = p; return e; };
+    // A: tap = panel, hold 0.8 s = enter/leave interstellar travel
+    if (hand !== 'left') {
+      const a = !!gp.buttons[4]?.pressed, now = performance.now();
+      if (a && !aDown) { aDown = now; aFired = false; }
+      if (a && !aFired && now - aDown > 800) { aFired = true; setTravel(!TR.on); }
+      if (!a && aDown) { if (!aFired) { if (now < helpUntil) helpUntil = hudUntil = 0; else showHud(20, true); } aDown = 0; }
+      prevBtn['right4'] = a;
+    }
+    if (TR.on) {                                  // travel mapping
+      if (hand === 'left') {
+        TR.push -= gp.buttons[0]?.value || 0;
+        if (edge(4)) flyTo(target);
+        if (edge(5)) goHome();
+        if (Math.abs(sx) > 0.7 && snapArmed) { S.yaw += Math.sign(sx) * 30; snapArmed = false; }
+        if (Math.abs(sx) < 0.3) snapArmed = true;
+      } else {
+        const v = gp.buttons[0]?.value || 0; TR.push += v;
+        if (v > 0.05 && frame) {                  // fly where the right controller points
+          const pose = frame.getPose(src.targetRaySpace, renderer.xr.getReferenceSpace());
+          if (pose) { const o = pose.transform.orientation; TR.aimW = tmpAim.set(0, 0, -1).applyQuaternion(new THREE.Quaternion(o.x, o.y, o.z, o.w)); }
+          if (TR.auto) TR.auto = null;            // taking the controls cancels the autopilot
+        }
+        if (Math.abs(sy) > 0.15) { setCruise(Math.exp(-sy * dt * 2.2)); trT = performance.now(); }
+        if (edge(5)) $('tBig').click();
+        if (edge(3)) $('tWarp').click();
+      }
+      if (edge(1)) setToggle('lines', !S.lines);
+      continue;
+    }
     if (edge(0)) { if (hand === 'left') setToggle('sound', !S.sound); else setToggle('lines', !S.lines); }
     if (edge(1)) setToggle('ground', !S.ground);
     if (edge(3)) { if (hand === 'left') setToggle('adapt', !S.adapt); else nowTime(); }
-    if (edge(4)) { if (hand === 'left') toggleTelescope(); else if (performance.now() < helpUntil) helpUntil = hudUntil = 0; else showHud(20, true); }
+    if (hand === 'left' && edge(4)) toggleTelescope();
     if (edge(5)) { if (hand === 'left') setToggle('air', !S.air); else cycleSpeed(); }
     if (hand === 'left') {
       if (tel.on) { if (Math.abs(sx) > 0.15 || Math.abs(sy) > 0.15) panTelescope(sx, sy, dt); }
@@ -987,20 +1364,30 @@ function pickTarget(xr) {
   const f = [R[0] * fwd.x + R[3] * fwd.y + R[6] * fwd.z, R[1] * fwd.x + R[4] * fwd.y + R[7] * fwd.z, R[2] * fwd.x + R[5] * fwd.y + R[8] * fwd.z];
   const thr = Math.max(0.8, Math.min(3, (xr ? 90 : camera.fov) * 0.03)) * D2R;
   const ang = t => Math.acos(Math.min(1, t.v[0] * f[0] + t.v[1] * f[1] + t.v[2] * f[2]));
-  const up = t => !S.ground || toWorld(t.v)[1] > -0.005;
-  if (target && up(target) && ang(target) < thr * 1.6) return target;
-  let best = null, bd = thr;
-  for (const t of targets) { const a = ang(t); if (a < bd && up(t)) { bd = a; best = t; } }
+  const list = TR.on ? TR.targets : targets;
+  const up = t => TR.on ? t.m < 7.5 || t.d < 0.05 : !S.ground || toWorld(t.v)[1] > -0.005;   // travel: only stars you can actually see
+  if (target && list.includes(target) && up(target) && ang(target) < thr * 1.6) return target;
+  let best = null, bd = thr, soon = null, sd = 0.21;
+  for (const t of list) {
+    const a = ang(t); if (!up(t)) continue;
+    if (a < bd) { bd = a; best = t; }
+    if (a < sd && a >= thr) { const e = labelCache.get(t.name); if (!e || e.sub !== t.sub) { sd = a; soon = t; } }
+  }
+  prepareLabel(soon, performance.now());
   return best;
 }
 
-renderer.setAnimationLoop(() => {
+renderer.setAnimationLoop((time, frame) => {
   const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
   const xr = renderer.xr.isPresenting;
-  if (xr) pollXR(dt); else camera.rotation.set(look.pitch, look.yaw, 0);
+  if (xr) pollXR(dt, frame); else {
+    camera.rotation.set(look.pitch, look.yaw, 0);
+    if (TR.on) { TR.push = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + holdDir; TR.aimW = null;
+      if (TR.push && TR.auto) TR.auto = null; }
+  }
   if (S.speed > 1) S.offset += (S.speed - 1) * dt * 1000;
-  const ms = simMs();
-  updateBodies(ms);
+  const ms = TR.on ? TR.depMs : simMs();          // time stands still while you travel
+  if (!TR.on) updateBodies(ms);
 
   // rotate the J2000 sky onto the local horizon, centred on your head so stars sit at infinity
   R = skyRotation(ms, S.lat, S.lon, S.yaw);
@@ -1013,7 +1400,7 @@ renderer.setAnimationLoop(() => {
   // daylight / twilight from the Sun's altitude
   const sw = toWorld(sunLocal);
   airU.uSun.value.set(sw[0], sw[1], sw[2]);
-  const day = (S.air ? THREE.MathUtils.smoothstep(sw[1], -0.31, 0.05) : 0) * Math.max(0.02, eclipseF) ** 0.8;   // the sky darkens in a solar eclipse
+  const day = TR.on ? 0 : (S.air ? THREE.MathUtils.smoothstep(sw[1], -0.31, 0.05) : 0) * Math.max(0.02, eclipseF) ** 0.8;   // the sky darkens in a solar eclipse
   moonU.uSunW.value.set(sw[0], sw[1], sw[2]);
   const gw = toWorld([moonGeo.x, moonGeo.y, moonGeo.z]), aw = toWorld([shadowAxis.x, shadowAxis.y, shadowAxis.z]);
   moonU.uGeo.value.set(gw[0], gw[1], gw[2]); moonU.uAxis.value.set(aw[0], aw[1], aw[2]);
@@ -1031,7 +1418,9 @@ renderer.setAnimationLoop(() => {
   starU.uTw.value = S.air ? 1 : 0;
   starU.uTime.value = (now / 1000) % 1000;
   starU.uFwd.value.set(0, 0, -1).applyQuaternion(camera.quaternion);
-  domeU.uMW.value = 0.22 * Math.sqrt(S.gain) * (1 - day) ** 2 * (S.air ? 0.85 : 1) * adaptF ** 1.5;
+  domeU.uMW.value = 0.22 * Math.sqrt(S.gain) * (1 - day) ** 2 * (S.air && !TR.on ? 0.85 : 1) * adaptF ** 1.5 * (TR.on ? TR.expo : 1);
+  if (TR.on) { travelStep(dt, now, c); if (TR.on) updateWarp(dt, c); }
+  else if (warp.visible) warp.visible = false;
   airU.uDome.value.set(-0.7071, 0, 0.7071).applyAxisAngle(Y_AXIS, S.yaw * D2R);   // light dome toward the south-west
   const layer = xr && renderer.xr.getBaseLayer();
   starU.uViewH.value = layer ? (layer.framebufferHeight || layer.textureHeight || 1600) : renderer.domElement.height;
@@ -1047,14 +1436,18 @@ renderer.setAnimationLoop(() => {
     const w = toWorld(t.v);
     right.set(1, 0, 0).applyQuaternion(camera.quaternion);
     const zs = xr ? 1 : Math.min(1, camera.fov / 60);
+    let discDeg = 0;                               // travel: a close star shows a disc, so put the label past its edge
+    if (TR.on && t.i !== undefined && t.d < travelU.uNear.value) discDeg = Math.asin(Math.min(0.98, starRadius(t.i) * TR.exag / t.d)) / D2R;
     ring.position.set(c.x + w[0] * 150, c.y + w[1] * 150, c.z + w[2] * 150); ring.scale.setScalar(ring.userData.s * zs);
+    ring.visible = discDeg < 0.6;
     label.scale.set(label.userData.w * zs, label.userData.h * zs, 1);
-    label.position.copy(ring.position).addScaledVector(right, 150 * Math.tan(1.2 * D2R) * zs);
+    label.position.copy(ring.position).addScaledVector(right, 150 * Math.tan(Math.min(60, 1.2 * zs + discDeg * 1.08) * D2R));
   }
 
   // deep stars and Moon feature names appear when this view is zoomed in
-  if (!xr) setZoomDetail(renderer.domElement.height / 2 / Math.tan(camera.fov * D2R / 2) * D2R, c);
-  else { deep.visible = false; moonLabels.visible = false; if (tel.on) renderTelescope(c); }
+  if (TR.on) { deep.visible = moonLabels.visible = false; if (xr && tel.on) renderTelescope(c); }
+  else if (!xr) { setZoomDetail(renderer.domElement.height / 2 / Math.tan(camera.fov * D2R / 2) * D2R, c); if (camera.fov < 2.5) maybeLoad8k(); }
+  else if (xr) { deep.visible = false; moonLabels.visible = false; if (tel.on) renderTelescope(c); }
 
   if (xr) {
     const expect = 1000 / ((vrInfo && vrInfo.s.frameRate) || 72);
@@ -1062,8 +1455,9 @@ renderer.setAnimationLoop(() => {
     lastFrameT = now;
     fpsN++; if (now - fpsT >= 1000) { fpsNow = fpsN * 1000 / (now - fpsT); dropNow = dropN; fpsN = dropN = 0; fpsT = now; }
     hud.visible = now < hudUntil || now < helpUntil; if (hud.visible) drawHud(now);
+    updateTravelPanel(now, xr);
   }
-  else if (now - domT > 500) { domT = now; updateDom(); }
+  else { trPanel.visible = false; if (now - domT > 500) { domT = now; updateDom(); } }
 
   renderer.render(scene, camera);
   if (!window.__skyReady) { window.__skyReady = true; updateDom(); }
