@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VR night sky</title>
-<meta name="claude:search" content="A full 360-degree night sky to stand inside with a VR headset, or to drag around on a screen. It shows real stars down to magnitude 7, a glowing Milky Way, the planets, Moon and Sun for a chosen place and time, with optional constellation lines, a dark ground and horizon, time-lapse and name labels that appear on whatever you look at. Similar to a planetarium or stargazing app.">
+<meta name="claude:search" content="A full 360-degree night sky to stand inside with a VR headset, or to drag around on a screen. It shows real stars down to magnitude 7, a glowing Milky Way, the planets, Moon and Sun for a chosen place and time, with optional constellation lines, a tree-lined horizon, twinkling, eyes that slowly adapt to the dark, night sounds, time-lapse and name labels that appear on whatever you look at. Similar to a planetarium or stargazing app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
@@ -67,6 +67,8 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
     <button id="bLines" aria-pressed="false" title="L">Lines</button>
     <button id="bGround" aria-pressed="true" title="G">Ground</button>
     <button id="bAir" aria-pressed="true" title="A">Air glow</button>
+    <button id="bAdapt" aria-pressed="true" title="N">Night eyes</button>
+    <button id="bSound" aria-pressed="false" title="S">Sound</button>
   </div>
   <div class="grp">
     <button id="tBack" title="[">−1 h</button>
@@ -93,7 +95,7 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
     </form>
   </details>
 </div>
-<p id="credit">Drag to look · scroll to zoom<br>Stars: Hipparcos/Tycho via d3-celestial · planets: Astronomy Engine</p>
+<p id="credit">Drag to look · scroll to zoom<br>Stars: Hipparcos/Tycho via d3-celestial · planets: Astronomy Engine · sounds are synthesized</p>
 
 <script>// Star data from d3-celestial (c) 2015 Olaf Frohn, BSD-3-Clause; based on the Hipparcos/Tycho catalogs.
 // STARS: base64, 6 bytes/star: uint16 RA (0..65536 = 0..360 deg), uint16 Dec ((d+90)/180*65535), uint8 (mag+2)*25, uint8 (B-V+0.5)*100
@@ -175,7 +177,9 @@ const Astro = window.Astronomy || null;
 
 // ---------- state ----------
 const S = { lat: 37.872, lon: -122.273, place: 'Berkeley', offset: 0, speed: 1, gain: 1, yaw: 180,
-  lines: false, ground: true, air: true };
+  lines: false, ground: true, air: true, adapt: true, sound: false };
+let adaptT = 300, adaptF = 1;                  // seconds your eyes have been in the dark (desktop starts part-adapted)
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const look = { yaw: 0, pitch: 0.5 };          // desktop view direction
 const R_STAR = 500;
 
@@ -206,20 +210,31 @@ local.add(markers);
 
 // ---------- stars ----------
 const STAR_VS = `
-attribute float aMag; attribute vec3 aCol;
-uniform float uGain, uViewH, uExt; uniform vec3 uCenter;
+attribute float aMag, aSeed, aTw; attribute vec3 aCol;
+uniform float uGain, uViewH, uExt, uLim, uAV, uTime, uTw; uniform vec3 uCenter, uFwd;
 varying vec3 vCol; varying float vI, vPx;
 void main(){
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vec3 d = normalize(wp.xyz - uCenter);
-  float ext = mix(1.0, 0.3 + 0.7 * smoothstep(-0.02, 0.3, d.y), uExt);   // dimmer near the horizon
-  float I = uGain * ext * pow(10.0, -0.4 * (aMag - 6.5));              // flux relative to a mag 6.5 star
-  vI = min(pow(I, 0.38) * 0.13, 1.0);                                   // compress into the display range
-  float sizeRad = min(0.085 + 0.024 * log2(1.0 + I), 0.32) * 0.0174533;// brighter = slightly bigger glow
-  float px = sizeRad * max(projectionMatrix[1][1] * uViewH * 0.5, 1146.0); // degrees -> pixels for this eye (at least 20 px/deg)
-  vPx = clamp(px, 2.5, 48.0);                                          // >= 2.5 px so stars don't shimmer
-  gl_PointSize = vPx;
-  vCol = aCol;
+  float faint = smoothstep(2.5, 4.5, aMag);
+  // rods: faint stars pop out 7-40 deg off-centre and fade in the rod-free centre of view
+  float ecc = acos(clamp(dot(d, uFwd), -1.0, 1.0));
+  float m = aMag + uAV * faint * (0.45 * (1.0 - smoothstep(0.03, 0.08, ecc)) - 0.8 * smoothstep(0.12, 0.35, ecc) * (1.0 - smoothstep(0.7, 1.2, ecc)));
+  float vis = smoothstep(uLim + 0.5, uLim - 0.5, m);                     // night-vision limiting magnitude
+  float ext = mix(1.0, 0.3 + 0.7 * smoothstep(-0.02, 0.3, d.y), uExt);    // dimmer near the horizon
+  // twinkling: stronger through the thick air near the horizon
+  float air = 1.0 - smoothstep(0.0, 0.7, d.y);
+  float amp = uTw * aTw * (0.04 + 0.5 * air * air);
+  float ph = aSeed * 6.2831853;
+  float n = 0.5 * sin(uTime * (8.0 + 5.0 * aSeed) + ph) + 0.35 * sin(uTime * (14.0 + 6.0 * fract(aSeed * 7.31)) + 2.7 * ph) + 0.15 * sin(uTime * 23.0 + 5.1 * ph);
+  float I = uGain * ext * vis * max(0.0, 1.0 + 1.6 * amp * n) * pow(10.0, -0.4 * (m - 6.5));   // flux vs a mag 6.5 star
+  vI = min(pow(I, 0.38) * 0.13, 1.0);                                    // compress into the display range
+  float sizeRad = min(0.085 + 0.024 * log2(1.0 + I), 0.32) * 0.0174533; // brighter = slightly bigger glow
+  float px = sizeRad * max(projectionMatrix[1][1] * uViewH * 0.5, 1146.0); // degrees -> pixels (at least 20 px/deg)
+  vPx = clamp(px, 2.5, 48.0);                                            // >= 2.5 px so stars don't shimmer
+  gl_PointSize = I < 0.02 ? 0.0 : vPx;                                   // skip stars your eyes can't see yet
+  float n2 = sin(uTime * 11.0 + 3.3 * ph);
+  vCol = clamp(aCol + amp * (1.0 - faint) * 0.35 * vec3(n2, -0.3 * n2, -n2), 0.0, 1.0);   // low bright stars flash colour
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
 const STAR_FS = `
@@ -232,7 +247,8 @@ void main(){
   float a = exp(-r2 * vPx * vPx * 0.25 / (2.0 * sig * sig));           // soft dot, peak survives at tiny sizes
   gl_FragColor = vec4(vCol * vI * a * 1.1, 1.0);
 }`;
-const starU = { uGain: { value: 1 }, uViewH: { value: 1000 }, uExt: { value: 1 }, uCenter: { value: new THREE.Vector3() } };
+const starU = { uGain: { value: 1 }, uViewH: { value: 1000 }, uExt: { value: 1 }, uCenter: { value: new THREE.Vector3() },
+  uLim: { value: 7.5 }, uAV: { value: 0 }, uTime: { value: 0 }, uTw: { value: 1 }, uFwd: { value: new THREE.Vector3(0, 0, -1) } };
 const starMat = new THREE.ShaderMaterial({ uniforms: starU, vertexShader: STAR_VS, fragmentShader: STAR_FS,
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 
@@ -247,7 +263,7 @@ function bvColor(bv) {                     // B-V colour index -> soft RGB
 
 const starCount = (() => {
   const bin = atob(STARS_B64), n = bin.length / 6;
-  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), mag = new Float32Array(n);
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), mag = new Float32Array(n), seed = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const o = i * 6, b = k => bin.charCodeAt(o + k);
     const ra = (b(0) | b(1) << 8) / 65536 * 360, dec = (b(2) | b(3) << 8) / 65535 * 180 - 90;
@@ -255,11 +271,14 @@ const starCount = (() => {
     pos.set([v[0] * R_STAR, v[1] * R_STAR, v[2] * R_STAR], i * 3);
     col.set(c, i * 3);
     mag[i] = b(4) / 25 - 2;
+    seed[i] = ((i * 2654435761) >>> 0) / 4294967296;
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
   g.setAttribute('aMag', new THREE.BufferAttribute(mag, 1));
+  g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+  g.setAttribute('aTw', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
   const pts = new THREE.Points(g, starMat);
   pts.frustumCulled = false; pts.renderOrder = 1;
   sky.add(pts);
@@ -326,24 +345,58 @@ const ground = new THREE.Mesh(new THREE.SphereGeometry(400, 48, 16, 0, Math.PI *
         gl_FragColor = vec4(c, 1.0); }` }));
 local.add(ground);
 
-const airU = { uSun: { value: new THREE.Vector3(0, -1, 0) }, uOn: { value: 1 } };
+const airU = { uSun: { value: new THREE.Vector3(0, -1, 0) }, uOn: { value: 1 }, uDome: { value: new THREE.Vector3(-0.7071, 0, 0.7071) } };
 const air = new THREE.Mesh(new THREE.SphereGeometry(420, 48, 24), new THREE.ShaderMaterial({
   uniforms: airU, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: 'varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform vec3 uSun; uniform float uOn; varying vec3 vPos;
+  fragmentShader: `uniform vec3 uSun, uDome; uniform float uOn; varying vec3 vPos;
     void main(){ vec3 d = normalize(vPos); float h = d.y; if (h < -0.02) discard;
       float hz = exp(-max(h, 0.0) / 0.07);
       float s = uSun.y;                                      // sine of the Sun's altitude
       float day = smoothstep(-0.31, 0.05, s);                // -18 deg .. +3 deg
       float tw = smoothstep(-0.31, -0.1, s) * (1.0 - smoothstep(-0.05, 0.25, s));
       vec3 sh = vec3(uSun.x, 0.0, uSun.z); float toSun = max(dot(d, sh / max(length(sh), 1e-4)), 0.0);
-      vec3 c = vec3(0.05, 0.042, 0.036) * hz;                // city glow on the horizon
+      vec3 c = vec3(0.055, 0.047, 0.04) * hz;                // faint glow all round the horizon
+      vec3 hd = vec3(d.x, 0.0, d.z);
+      c += vec3(0.08, 0.05, 0.028) * pow(max(dot(hd / max(length(hd), 1e-4), uDome), 0.0), 5.0) * exp(-max(h, 0.0) / 0.12);   // city light dome
       c += day * day * mix(vec3(0.16, 0.3, 0.6), vec3(0.45, 0.55, 0.7), hz) * 0.9;
       c += tw * vec3(0.55, 0.28, 0.12) * pow(toSun, 3.0) * hz * 0.8;
       gl_FragColor = vec4(c * uOn, 1.0); }`
 }));
 air.renderOrder = 5;
 local.add(air);
+
+// ---------- tree-lined horizon (procedural hills and groves, fixed to the compass) ----------
+const horizon = (() => {
+  const N = 1440, hill = new Float32Array(N + 1), prof = new Float32Array(N + 1);
+  let sd = 20261219; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i <= N; i++) {
+    const a = i / N * 2 * Math.PI;
+    hill[i] = Math.max(0.3, 1.1 + 0.9 * Math.sin(2 * a + 1.3) + 0.5 * Math.sin(5 * a + 0.4) + 0.25 * Math.sin(13 * a + 2.1));
+  }
+  prof.set(hill);
+  for (let k = 0; k < 220; k++) {
+    const c = Math.floor(rnd() * N);
+    if (rnd() > 0.15 + 0.85 * (0.5 + 0.5 * Math.sin(c / N * 6 * Math.PI + 0.7))) continue;   // trees cluster in groves
+    const conifer = rnd() < 0.6, hgt = 1.2 + rnd() * 4.8, half = (conifer ? 0.18 : 0.4) * hgt * N / 360;
+    for (let j = -Math.ceil(half); j <= Math.ceil(half); j++) {
+      const x = Math.abs(j / half); if (x > 1) continue;
+      const i = ((c + j) % N + N) % N;
+      const h = conifer ? hgt * (1 - x) * (0.88 + 0.12 * Math.abs(Math.sin(j * 1.9))) : hgt * Math.sqrt(1 - x * x) * (0.9 + 0.1 * Math.sin(j * 2.3));
+      prof[i] = Math.max(prof[i], hill[i] + h);
+    }
+  }
+  prof[N] = prof[0];
+  const pos = [], idx = [], R = 350;
+  const toV = (az, alt) => { const a = alt * D2R; return [R * Math.cos(a) * Math.sin(az), R * Math.sin(a), -R * Math.cos(a) * Math.cos(az)]; };
+  for (let i = 0; i <= N; i++) { const az = i / N * 2 * Math.PI; pos.push(...toV(az, -8), ...toV(az, prof[i])); }
+  for (let i = 0; i < N; i++) { const a = 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.006, 0.007, 0.008), side: THREE.DoubleSide }));
+  m.frustumCulled = false; markers.add(m);
+  return m;
+})();
 
 // ---------- constellation lines ----------
 const lineSeg = [];
@@ -364,6 +417,8 @@ const pGeo = new THREE.BufferGeometry();
 pGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(15), 3));
 pGeo.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(PLANETS.flatMap(p => p[1])), 3));
 pGeo.setAttribute('aMag', new THREE.BufferAttribute(new Float32Array(5).fill(30), 1));
+pGeo.setAttribute('aSeed', new THREE.BufferAttribute(new Float32Array([0.13, 0.37, 0.59, 0.71, 0.89]), 1));
+pGeo.setAttribute('aTw', new THREE.BufferAttribute(new Float32Array(5).fill(0.25), 1));   // planets twinkle much less
 const planets = new THREE.Points(pGeo, starMat);
 planets.renderOrder = 3; planets.frustumCulled = false;
 sky.add(planets);
@@ -461,9 +516,12 @@ const hudTex = new THREE.CanvasTexture(hudC);
 const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.41), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, depthTest: false, depthWrite: false }));
 hud.renderOrder = 10; hud.visible = false; scene.add(hud);
 let hudUntil = 0, helpUntil = 0, hudKey = '';
-const HELP = ['Trigger: constellation lines   ·   Grip: ground on/off', 'Right stick ↔ time-lapse   ↕ brightness   ·   click: now', 'Left stick ↔ turn the sky 30°   ·   B/Y: air glow   ·   A/X: this panel'];
+const HELP = ['Right trigger: constellation lines   ·   Grip: ground on/off', 'Right stick ↔ time-lapse   ↕ brightness   ·   click: now',
+  'Left stick ↔ turn the sky 30°   ·   click: night eyes on/off', 'Left trigger: sound   ·   B/Y: air glow   ·   A/X: this panel'];
+const adaptLine = () => S.adapt && adaptF < 0.97 ? `Eyes adapting to the dark · ${Math.round(adaptF * 100)}%` : '';
 function drawHud(now) {
   const help = now < helpUntil, rows = [[statusTime(), 46, 600, '#eef1f8'], [statusPlace(), 32, 400, '#9aa8c6']];
+  if (adaptLine()) rows.push([adaptLine(), 30, 400, '#c9b98a']);
   if (help) HELP.forEach(h => rows.push([h, 28, 400, '#ffc46b']));
   const key = rows.map(r => r[0]).join('|');
   if (key === hudKey) return;
@@ -501,18 +559,64 @@ const statusTime = () => new Date(simMs()).toLocaleString(undefined, { month: 's
 const statusPlace = () => `${S.place} · ${Math.abs(S.lat).toFixed(2)}° ${S.lat >= 0 ? 'N' : 'S'}, ${Math.abs(S.lon).toFixed(2)}° ${S.lon >= 0 ? 'E' : 'W'}`;
 let domKey = '';
 function updateDom() {
-  const k = statusPlace() + ' · ' + statusTime();
+  const k = statusPlace() + ' · ' + statusTime() + (adaptLine() ? ' · eyes ' + Math.round(adaptF * 100) + '%' : '');
   if (k !== domKey) { $('where').textContent = k; domKey = k; }
 }
 
 // ---------- toggles ----------
-const btn = { lines: $('bLines'), ground: $('bGround'), air: $('bAir') };
+const btn = { lines: $('bLines'), ground: $('bGround'), air: $('bAir'), adapt: $('bAdapt'), sound: $('bSound') };
 function setToggle(k, v) {
   S[k] = v; btn[k].setAttribute('aria-pressed', v);
   lines.visible = conNames.visible = S.lines;
-  ground.visible = S.ground;
+  ground.visible = horizon.visible = S.ground;
   airU.uOn.value = S.air ? 1 : 0; starU.uExt.value = S.air ? 1 : 0;
+  if (k === 'adapt' && v) adaptT = 0;          // turning night eyes on starts the 15-minute adaptation again
+  if (k === 'sound') setSound(v);
   showHud(2.5);
+}
+
+// ---------- night sounds: synthesized crickets around you and a soft wind ----------
+let snd = null;
+function setSound(on) {
+  if (on && !snd) {
+    try {
+      const listener = new THREE.AudioListener(); camera.add(listener);
+      const ctx = listener.context, crickets = [];
+      for (let i = 0; i < 7; i++) {
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.frequency.value = 4200 + Math.random() * 1000; g.gain.value = 0; osc.connect(g); osc.start();
+        const pa = new THREE.PositionalAudio(listener); pa.setRefDistance(2); pa.setRolloffFactor(1.3); pa.setNodeSource(g);
+        const az = Math.random() * Math.PI * 2, r = 4 + Math.random() * 9;
+        pa.position.set(Math.sin(az) * r, 0.05, -Math.cos(az) * r); scene.add(pa);
+        crickets.push({ g, next: ctx.currentTime + Math.random() * 2, period: 0.5 + Math.random() * 0.4, pulses: 2 + (Math.random() * 3 | 0), amp: 0.15 + Math.random() * 0.25 });
+      }
+      const buf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate), ch = buf.getChannelData(0);
+      let b = 0; for (let i = 0; i < ch.length; i++) { b = (b + 0.02 * (Math.random() * 2 - 1)) / 1.02; ch[i] = b * 3.5; }   // brown noise
+      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 400;
+      const wg = ctx.createGain(); wg.gain.value = 0.05;
+      src.connect(lp).connect(wg).connect(listener.getInput()); src.start();
+      snd = { listener, ctx, crickets, lp, wg };
+      setInterval(() => {                          // schedule chirps a little ahead on the audio clock
+        const t = ctx.currentTime;
+        for (const c of crickets) {
+          if (c.next < t) c.next = t + 0.05;
+          while (c.next < t + 0.4) {
+            if (Math.random() < 0.05) { c.next += 2 + Math.random() * 6; continue; }   // crickets pause now and then
+            for (let k = 0; k < c.pulses; k++) {
+              const s = c.next + k * 0.034;
+              c.g.gain.setValueAtTime(0, s); c.g.gain.linearRampToValueAtTime(c.amp, s + 0.004);
+              c.g.gain.setValueAtTime(c.amp, s + 0.014); c.g.gain.linearRampToValueAtTime(0, s + 0.021);
+            }
+            c.next += c.period * (0.92 + Math.random() * 0.16);
+          }
+        }
+        if (Math.random() < 0.15) { wg.gain.setTargetAtTime(0.02 + Math.random() * 0.07, t, 1.5); lp.frequency.setTargetAtTime(220 + Math.random() * 500, t, 2); }
+      }, 120);
+    } catch (e) { $('vrnote').textContent = 'Sound couldn’t start: ' + e.message; return; }
+  }
+  if (!snd) return;
+  if (on) { snd.ctx.resume(); snd.listener.setMasterVolume(0.9); } else { snd.listener.setMasterVolume(0); snd.ctx.suspend(); }
 }
 for (const k in btn) btn[k].addEventListener('click', () => setToggle(k, !S[k]));
 const shiftTime = h => { S.offset += h * 36e5; showHud(2.5); };
@@ -526,7 +630,8 @@ addEventListener('keydown', e => {
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
   const k = e.key.toLowerCase();
   if (k === 'l') setToggle('lines', !S.lines); else if (k === 'g') setToggle('ground', !S.ground);
-  else if (k === 'a') setToggle('air', !S.air); else if (k === '[') shiftTime(-1);
+  else if (k === 'a') setToggle('air', !S.air); else if (k === 'n') setToggle('adapt', !S.adapt);
+  else if (k === 's') setToggle('sound', !S.sound); else if (k === '[') shiftTime(-1);
   else if (k === ']') shiftTime(1); else if (k === '0') nowTime();
   else if (k === '-' || k === '=' || k === '+') { S.gain = Math.min(4, Math.max(0.25, S.gain * (k === '-' ? 0.85 : 1.18))); $('gain').value = Math.log(S.gain).toFixed(2); }
 });
@@ -586,6 +691,7 @@ async function setupVR() {
   }
   vrBtn.disabled = false;
   vrBtn.onclick = async () => {
+    if (!S.sound) setToggle('sound', true);      // start audio inside the tap, as browsers require
     try {
       const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }), fov = camera.fov;
       try { renderer.xr.setFramebufferScaleFactor(Math.min(1.4, XRWebGLLayer.getNativeFramebufferScaleFactor(s) || 1)); } catch (e) {}
@@ -593,6 +699,7 @@ async function setupVR() {
       if (s.supportedFrameRates && [...s.supportedFrameRates].includes(90)) s.updateTargetFrameRate(90).catch(() => {});
       s.addEventListener('end', () => { vrBtn.textContent = 'Enter VR'; hud.visible = false; camera.position.set(0, 1.6, 0); camera.fov = fov; resize(); });
       vrBtn.textContent = 'In VR';
+      if (S.adapt) adaptT = 0;
       setTimeout(() => showHud(20, true), 600);
     } catch (e) { note('VR didn’t start: ' + e.message); }
   };
@@ -607,9 +714,9 @@ function pollXR(dt) {
     const gp = src.gamepad; if (!gp) continue;
     const hand = src.handedness, ax = gp.axes, sx = ax[2] || 0, sy = ax[3] || 0;
     const edge = i => { const k = hand + i, p = !!gp.buttons[i]?.pressed, e = p && !prevBtn[k]; prevBtn[k] = p; return e; };
-    if (edge(0)) setToggle('lines', !S.lines);
+    if (edge(0)) { if (hand === 'left') setToggle('sound', !S.sound); else setToggle('lines', !S.lines); }
     if (edge(1)) setToggle('ground', !S.ground);
-    if (edge(3)) nowTime();
+    if (edge(3)) { if (hand === 'left') setToggle('adapt', !S.adapt); else nowTime(); }
     if (edge(4)) { if (performance.now() < helpUntil) helpUntil = hudUntil = 0; else showHud(20, true); }
     if (edge(5)) setToggle('air', !S.air);
     if (hand === 'left') {
@@ -662,7 +769,17 @@ renderer.setAnimationLoop(() => {
   groundU.uDay.value = day;
   starU.uGain.value = S.gain * (1 - 0.92 * day);
   starU.uCenter.value.copy(c);
-  domeU.uMW.value = 0.22 * Math.sqrt(S.gain) * (1 - day) ** 2 * (S.air ? 0.85 : 1);
+
+  // night eyes: fast cone phase then slow rod phase, ~15 min to full; daylight undoes it in seconds
+  if (day > 0.25) adaptT *= Math.exp(-dt / 4); else adaptT += dt;
+  adaptF = S.adapt ? 1 - 0.45 * Math.exp(-adaptT / 60) - 0.55 * Math.exp(-adaptT / 300) : 1;
+  starU.uLim.value = 3.2 + 3.9 * adaptF;
+  starU.uAV.value = S.adapt ? adaptF : 0;
+  starU.uTw.value = S.air ? 1 : 0;
+  starU.uTime.value = (now / 1000) % 1000;
+  starU.uFwd.value.set(0, 0, -1).applyQuaternion(camera.quaternion);
+  domeU.uMW.value = 0.22 * Math.sqrt(S.gain) * (1 - day) ** 2 * (S.air ? 0.85 : 1) * adaptF ** 1.5;
+  airU.uDome.value.set(-0.7071, 0, 0.7071).applyAxisAngle(Y_AXIS, S.yaw * D2R);   // light dome toward the south-west
   const layer = xr && renderer.xr.getBaseLayer();
   starU.uViewH.value = layer ? (layer.framebufferHeight || layer.textureHeight || 1600) : renderer.domElement.height;
 
