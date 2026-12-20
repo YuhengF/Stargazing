@@ -67,6 +67,7 @@ The bottom bar controls lines, ground, air glow, night eyes, sound, time (−1 h
 - **Stars:** 15,500 stars down to magnitude 7 by eye, and 871,000 down to magnitude 11 when you zoom in. Each is drawn with its true colour and brightness. Bright stars twinkle slightly.
 - **Milky Way:** a soft glowing band across the sky.
 - **Sun, Moon and planets:** placed where they really are for the chosen date, time and place, computed with Astronomy Engine.
+- **Celestial pole:** with the lines on, an orange cross marks the point the sky turns around. Today Polaris sits beside it; in a time-lapse over thousands of years you can watch the pole leave Polaris behind.
 - **Constellations:** lines and names for all 88. Every name is in **English and Chinese** (for example 猎户座 Orion, 天狼 Sirius).
 - **Look-at labels:** whatever you look at gets a label with its name, Bayer designation and magnitude. Labels fade out when you look away, so the sky stays uncluttered.
 - **Ground and air glow:** a tree-lined horizon and a faint glow low in the sky. Turn either off to see the full sphere, below your feet too.

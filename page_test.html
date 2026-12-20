@@ -724,6 +724,7 @@ const ZH = { Sun: '太阳', Moon: '月球', Mercury: '水星', Venus: '金星', 
 const bodyT = {};
 for (const n of ['Sun', 'Moon', ...PLANETS.map(p => p[0])]) { bodyT[n] = { v: [0, 0, -1], name: n + '  ' + ZH[n], sub: '' }; if (Astro) targets.push(bodyT[n]); }
 const sunLocal = [0, 0, -1], moonLocalDir = [0, 0, 1], planetMag = [30, 30, 30, 30, 30];
+let poleMark = null;                             // the point the sky turns around (north or south), built with the text labels
 let lastBodyMs = NaN, lastBodyKey = '';
 
 function updateBodies(ms) {
@@ -853,6 +854,12 @@ async function buildTextLabels() {
     const sp = spriteFrom(textCanvas([[t, 56, 600, col]], 8), 2.4, 300);
     sp.position.set(x * 300, 300 * Math.tan(2 * Math.PI / 180), z * 300); sp.renderOrder = 6; markers.add(sp);
   });
+  { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 330; c.height = 64;
+    x.strokeStyle = '#ffc46b'; x.lineWidth = 4; x.beginPath(); x.moveTo(8, 32); x.lineTo(48, 32); x.moveTo(28, 12); x.lineTo(28, 52); x.stroke();
+    x.font = `500 28px ${FONT}`; x.fillStyle = 'rgba(255,196,107,.9)'; x.textBaseline = 'middle'; x.fillText('celestial pole 天极', 60, 33);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    poleMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+    poleMark.center.set(28 / 330, 0.5); poleMark.scale.set(300 * 0.06 * 330 / 64, 300 * 0.06, 1); poleMark.renderOrder = 6; poleMark.visible = false; local.add(poleMark); }
   for (const [lat, lon, en, zh] of MOON_FEATURES) {
     const sp = spriteFrom(textCanvas([[en, 40, 500, '#ffe7b0'], [zh, 34, 500, '#f3d79a']], 8), 0.03, 470, { depthTest: false });
     sp.position.copy(moonLocal(lat, lon, MOON_R * 1.01)); sp.userData.n = moonLocal(lat, lon, 1); sp.userData.aspect = sp.scale.x / sp.scale.y; sp.renderOrder = 7;
@@ -1162,7 +1169,7 @@ const vFromRate = r => Math.round(1000 * Math.log10(Math.max(1, r)) / Math.log10
 function fmtRate(r) {
   if (r < 1.5) return 'real time';
   for (const [u, one, many] of [[YEAR_MS / 1000, 'year', 'years'], [30.44 * 86400, 'month', 'months'], [7 * 86400, 'week', 'weeks'], [86400, 'day', 'days'], [3600, 'h', 'h'], [60, 'min', 'min'], [1, '×', '×']])
-    if (r >= u * 0.995) { const n = r / u, v = n >= 10 ? Math.round(n) : Math.round(n * 10) / 10; return u === 1 ? `${v}×` : `${v} ${v === 1 ? one : many}/s`; }
+    if (r >= u * 0.95) { const n = r / u, v = n >= 10 ? Math.round(n) : Math.round(n * 10) / 10; return u === 1 ? `${v}×` : `${v} ${v === 1 ? one : many}/s`; }
 }
 // how the sky moves between frames: the true clock spins it once a day, which turns to a blur at high speed
 const animMode = () => ANIM.mode !== 'auto' ? ANIM.mode : ANIM.speed <= 6 * 3600 ? 'clock' : ANIM.speed <= 2 * YEAR_MS / 1000 ? 'night' : 'fixed';
@@ -1189,7 +1196,7 @@ const pad = (n, w = 2) => String(n).padStart(w, '0');
 const toLocalInput = ms => { const d = new Date(ms); return `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const fromLocalInput = v => { const m = /^(\d{4,6})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(v || ''); if (!m) return NaN; const d = new Date(2000, 0, 1); d.setFullYear(+m[1], +m[2] - 1, +m[3]); d.setHours(+m[4], +m[5], 0, 0); return d.getTime(); };
 // clock times at the sky's own place (local mean solar time from its longitude), so 'night' is night wherever you are
-const placeOff = ms => { const tz = -new Date(ms).getTimezoneOffset() / 60, sol = S.lon / 15; return (Math.abs(tz - sol) < 2 ? tz : sol) * 36e5; };
+const placeOff = ms => { const tz = -new Date(ms).getTimezoneOffset() / 60, sol = Math.round(S.lon * 4) / 60; return (Math.abs(tz - sol) < 2 ? tz : sol) * 36e5; };
 const placeClock = ms => { const tz = -new Date(ms).getTimezoneOffset() / 60, own = Math.abs(tz - S.lon / 15) < 2; return new Date(ms + placeOff(ms)).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }) + (own ? '' : ' solar time'); };
 const atClock = (ms, h) => { const off = placeOff(ms), d = new Date(ms + off); d.setUTCHours(h, 0, 0, 0); return d.getTime() - off; };
 const yearStart = (y, h = 0) => { const d = new Date(Date.UTC(2000, 0, 1)); d.setUTCFullYear(y, 0, 1); d.setUTCHours(h, 0, 0, 0); return d.getTime() - placeOff(d.getTime()); };
@@ -2132,7 +2139,7 @@ $('sRate').onchange = e => { SAIL.rate = +e.target.value; };
 $('sMotion').onchange = e => { SAIL.motion = e.target.value; try { localStorage.setItem('vrsky-sail-motion', SAIL.motion); } catch (er) {} if (SAIL.motion === 'steady') resetRide(); };
 $('sNew').onclick = () => { newVoyage(); saveVoyage(); toast('A new voyage: 8 September 1492, off El Hierro, at dusk.', 5); };
 $('sLeave').onclick = () => setSail(false);
-window.__hudPNG = () => hudC.toDataURL('image/png'); window.__sky = () => ({ SKY: { ...SKY }, faint: { ...faintNow }, K: SKY_K, gain: S.gain, adapt: adaptF }); window.__SAIL = SAIL; window.__setSail = setSail; window.__drawChart = drawChart; window.__chartPNG = () => { drawChart(); return chartC.toDataURL('image/png'); }; window.__dbg = () => ({ ocean: ocean.visible, prog: renderer.info.programs.length, calls: renderer.info.render.calls, oceanPos: ocean.position.toArray(), cam: camera.position.toArray(), far: camera.far, sky: oceanU.uHor.value.toArray() }); window.__lookYP = (y, p) => { look.yaw = y; look.pitch = p; }; window.__sailLines = () => sailLines();
+window.__hudPNG = () => hudC.toDataURL('image/png'); window.__altaz = (ra, dec) => { const w = toWorld(radecVec(ra, dec)); return [Math.asin(w[1]) / D2R, Math.atan2(w[0], -w[2]) / D2R]; }; window.__sky = () => ({ SKY: { ...SKY }, faint: { ...faintNow }, K: SKY_K, gain: S.gain, adapt: adaptF }); window.__SAIL = SAIL; window.__setSail = setSail; window.__drawChart = drawChart; window.__chartPNG = () => { drawChart(); return chartC.toDataURL('image/png'); }; window.__dbg = () => ({ ocean: ocean.visible, prog: renderer.info.programs.length, calls: renderer.info.render.calls, oceanPos: ocean.position.toArray(), cam: camera.position.toArray(), far: camera.far, sky: oceanU.uHor.value.toArray() }); window.__lookYP = (y, p) => { look.yaw = y; look.pitch = p; }; window.__sailLines = () => sailLines();
 $('tWarp').onclick = () => { TR.warp = !TR.warp; $('tWarp').setAttribute('aria-pressed', TR.warp); };
 window.__camFwd = () => { const v = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); return [v.x, v.y, v.z]; }; window.__lines = () => travelLines(); window.S = S;
 window.__TR = TR; window.__flyTo = name => { const t = TR.targets.find(t => t.name.split('  ')[0] === name); if (t) { target = t; flyTo(t); } return !!t; };
@@ -2880,6 +2887,13 @@ renderer.setAnimationLoop((time, frame) => {
   sky.matrixWorldNeedsUpdate = true;
   local.position.copy(c);
   markers.rotation.y = S.yaw * D2R;
+  if (poleMark) {                                // the visible celestial pole: the axis the sky is turning around right now
+    const north = S.lat >= 0, pz = north ? 1 : -1;
+    // the pole of date in J2000 coordinates is the third row of the precession matrix; R maps J2000 to the room
+    const prec = precession(julianDate(ms)), pj = [prec[6] * pz, prec[7] * pz, prec[8] * pz], w = toWorld(pj);
+    poleMark.position.set(w[0] * 300, w[1] * 300, w[2] * 300);
+    poleMark.visible = S.lines && !TR.on && !SAIL.on && (!S.ground || w[1] > -0.01);
+  }
 
   // daylight / twilight from the Sun's altitude
   const sw = toWorld(sunLocal);
