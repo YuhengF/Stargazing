@@ -170,7 +170,7 @@ Press **Sail 1492** (key **Y**, or hold **B** in VR) to stand on the deck of the
 - **Compass rose (Y / R):** an optional ring of compass points on the horizon. It's off by default, so you navigate the old way.
 - **Log entries:** on the days they happened, short paraphrased notes from Columbus's log appear, such as the first weed of the Sargasso Sea and the false sighting of land on 25 September. Turn them off with **1492 log & hints** (key **H**).
 - **Signs of land:** birds stream toward land at dusk and clouds pile up over islands.
-- **Landfall:** comes when you're within about 4 nautical miles of a real coastline. The page tells you how many days you were at sea and how far your dead reckoning was off. The islands are built from Natural Earth coastlines, with heights, and drop below the horizon with Earth's curvature.
+- **Landfall:** comes when you're within about 4 nautical miles of a real coastline. The page tells you how many days you were at sea and how far your dead reckoning was off. The clock slows to 60× so the coast doesn't rush past. Keep going and the ship stops at the shore; steer back out to sea to sail on. The continents count too, though only islands are drawn in 3D. The islands are built from Natural Earth coastlines, with heights, and drop below the horizon with Earth's curvature.
 - **Time:** run the ship's clock at 1×, 60×, 600× or 3600×, or skip to the next dusk or dawn. Your voyage is saved, so you can leave and pick up where you left off.
 
 <p>

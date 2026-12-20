@@ -2151,7 +2151,7 @@ const JUL = 9 * 864e5;                                 // Julian calendar dates 
 Object.assign(SAIL, { on: false, ms: 0, lat: 27.85, lon: -18.35, hdg: 270, hold: 270, rudder: 0, v: 0, vg: [0, 0], dist: 0, rate: 60,
   wind: { from: 65, kn: 14 }, dr: [27.85, -18.35], drNext: 0, drBias: 0, track: [], drTrack: [], startMs: 0,
   show: { chart: false, rose: false, truth: false, readout: true, hints: true }, motion: 'steady',
-  pitch: 0, roll: 0, heave: 0, heel: 0, water: [0, 0], wdist: 0, events: {}, landfall: null, quad: false, toast: '', toastT: 0, saveT: 0,
+  pitch: 0, roll: 0, heave: 0, heel: 0, water: [0, 0], wdist: 0, events: {}, landfall: null, aground: null, mainNM: 1e9, quad: false, toast: '', toastT: 0, saveT: 0,
   islandsReady: null, isl: [], near: null });
 try { const m = localStorage.getItem('vrsky-sail-motion'); if (m) SAIL.motion = m; } catch (e) {}
 const lerpTab = (tab, x) => { if (x <= tab[0][0]) return tab[0][1]; for (let i = 1; i < tab.length; i++) if (x <= tab[i][0]) { const [a, b] = [tab[i - 1], tab[i]]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return tab[tab.length - 1][1]; };
@@ -2384,7 +2384,8 @@ async function loadIslands() {
       const o = h.o, P = new Float32Array(u8.buffer, o, h.nv * 3), C = u8.subarray(o + h.nv * 12, o + h.nv * 15), io = o + h.nv * 15 + ((-h.nv * 3) % 4 + 4) % 4;
       const I = new Uint16Array(u8.buffer, io, h.ni);
       let rad = 0; for (let k = 0; k < h.nv; k++) rad = Math.max(rad, Math.hypot(P[k * 3], P[k * 3 + 1]));
-      return { ...h, P, C, I, rad, mesh: null, d: 1e9 };
+      let nc = 0; while (nc < h.nv && P[nc * 3 + 2] === 0) nc++;      // the coastline comes first in each island's vertices
+      return { ...h, P, C, I, rad, nc, mesh: null, d: 1e9 };
     });
     return true;
   })();
@@ -2429,7 +2430,7 @@ function sunsetAfter(ms, lat, lon) {
   try { const r = Astro.SearchRiseSet(Astro.Body.Sun, new Astro.Observer(lat, lon, 0), -1, new Date(ms), 2); return r ? r.date.getTime() : ms; } catch (e) { return ms; }
 }
 function newVoyage() {
-  Object.assign(SAIL, { lat: 27.85, lon: -18.35, hdg: 270, hold: 270, v: 4, dist: 0, track: [], drTrack: [], events: {}, landfall: null, water: [0, 0], wdist: 0 });
+  Object.assign(SAIL, { lat: 27.85, lon: -18.35, hdg: 270, hold: 270, v: 4, dist: 0, track: [], drTrack: [], events: {}, landfall: null, aground: null, water: [0, 0], wdist: 0 });
   // 8 September 1492 (Julian) at dusk, just west of El Hierro: the day the fleet lost sight of the Old World
   const day = Date.UTC(1492, 8, 8) + JUL;
   SAIL.ms = sunsetAfter(day + 12 * 36e5, SAIL.lat, SAIL.lon) - 25 * 6e4;
@@ -2482,6 +2483,58 @@ const EVENTS = [   // the 1492 log, paraphrased (dates Julian, as Columbus wrote
   [[1492, 10, 12, 2], 'From the 1492 log: at about this hour the Pinta’s lookout sighted land by moonlight.']];
 function toast(text, sec = 9) { SAIL.toast = text; SAIL.toastT = performance.now() + sec * 1000; $('sToast').textContent = text; showHud(sec); }
 
+// ---- land: the ship stops at the shore instead of sailing across it
+// islands use their own coastlines (Natural Earth 10 m); the continents, which have no island mesh, the chart's 50 m outlines
+const MAINLAND = CHART_LAND.map(r => {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, A = 0;
+  for (let i = 0; i < r.length; i++) { const [x, y] = r[i], [x2, y2] = r[(i + 1) % r.length]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); A += x * y2 - x2 * y; }
+  return { r, x0, x1, y0, y1, km2: Math.abs(A) / 2 * 111.32 * 110.54 * Math.cos((y0 + y1) / 2 * D2R) };
+}).filter(m => m.km2 > 150000);
+function inRingXY(px, py, P, n) {
+  let c = false;
+  for (let i = 0, j = n - 1; i < n; j = i++) { const xi = P[i * 3], yi = P[i * 3 + 1], xj = P[j * 3], yj = P[j * 3 + 1]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c; }
+  return c;
+}
+function inRingLL(lon, lat, r) {
+  let c = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const xi = r[i][0], yi = r[i][1], xj = r[j][0], yj = r[j][1]; if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) c = !c; }
+  return c;
+}
+const mainName = (lat, lon) => lon > -30 ? (lat > 36 ? 'the coast of Iberia' : 'the coast of Africa') : 'the American mainland';
+function landAt(lat, lon) {                      // the land a point is on, or null at sea
+  if (SAIL.isl) for (const isl of SAIL.isl) {
+    if (!isl.nc) continue;
+    const x = (lon - isl.lon) * 111320 * Math.cos(isl.lat * D2R), y = (lat - isl.lat) * 110540;
+    if (x * x + y * y < (isl.rad + 50) ** 2 && inRingXY(x, y, isl.P, isl.nc)) return isl.n || 'an unnamed island';
+  }
+  for (const m of MAINLAND) if (lon > m.x0 && lon < m.x1 && lat > m.y0 && lat < m.y1 && inRingLL(lon, lat, m.r)) return mainName(lat, lon);
+  return null;
+}
+function mainlandNM(lat, lon) {                  // nautical miles to the nearest continental coast (coarse outlines)
+  let best = 1e9; const c = Math.cos(lat * D2R);
+  for (const m of MAINLAND) {
+    if (lon < m.x0 - 0.5 || lon > m.x1 + 0.5 || lat < m.y0 - 0.5 || lat > m.y1 + 0.5) continue;
+    const r = m.r;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const ax = (r[j][0] - lon) * 60 * c, ay = (r[j][1] - lat) * 60, bx = (r[i][0] - lon) * 60 * c, by = (r[i][1] - lat) * 60;
+      const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, t = L > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+      best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+    }
+  }
+  return best;
+}
+function landfallNow(name) {
+  SAIL.landfall = { name, ms: SAIL.ms };
+  if (SAIL.rate > 60) { SAIL.rate = 60; updateSailButtons(); }      // slow the clock so the coast doesn't rush past
+  toast(`Landfall: ${name}, after ${((SAIL.ms - SAIL.startMs) / 864e5).toFixed(1)} days at sea. Your reckoning was ${Math.round(Math.hypot((SAIL.dr[0] - SAIL.lat) * 60, (SAIL.dr[1] - SAIL.lon) * 60 * Math.cos(SAIL.lat * D2R)))} nautical miles off.`, 14);
+}
+function runAground(name) {
+  SAIL.v = 0; SAIL.vg = [0, 0];
+  if (SAIL.aground) return;
+  SAIL.aground = name; SAIL.agPos = [SAIL.lat, SAIL.lon]; SAIL.rate = 1; updateSailButtons(); showHud(6);
+  if (!SAIL.landfall) landfallNow(name); else toast(`You've reached the shore of ${name}. The ship can't go on: steer back out to sea.`, 9);
+}
+
 function sailStep(dtReal, now) {
   const dtSim = dtReal * SAIL.rate;
   SAIL.wind = windAt(SAIL.lat, SAIL.lon, SAIL.ms);
@@ -2490,6 +2543,7 @@ function sailStep(dtReal, now) {
   else { const goal = SAIL.hold + 1.6 * Math.sin(now / 9000) * (SAIL.rate < 600 ? 1 : 0.2); SAIL.hdg = (SAIL.hdg + angDiff(goal, SAIL.hdg) * Math.min(1, dtReal * 0.5) + 360) % 360; }
   const a = Math.abs(angDiff(SAIL.hdg, SAIL.wind.from)), vGoal = Math.min(9, SAIL.wind.kn * lerpTab(POLAR, a));
   SAIL.v += (vGoal - SAIL.v) * (1 - Math.exp(-dtSim / 120));
+  if (SAIL.aground) SAIL.v = Math.min(SAIL.v, 1.5);   // off the beach slowly
   const to = (SAIL.wind.from + 180) * D2R, side = Math.sign(Math.sin(to - SAIL.hdg * D2R));   // leeway pushes you downwind, across the bow
   const lw = 0.014 * SAIL.wind.kn + (a < 80 ? 0.2 : 0), cur = currentAt(SAIL.lat, SAIL.lon), h = SAIL.hdg * D2R;
   SAIL.vg = [SAIL.v * Math.sin(h) + lw * side * Math.cos(h) + cur[0], SAIL.v * Math.cos(h) - lw * side * Math.sin(h) + cur[1]];
@@ -2497,7 +2551,15 @@ function sailStep(dtReal, now) {
   let rem = dtSim;
   while (rem > 0) {
     const st = Math.min(rem, 600); rem -= st;
-    SAIL.lat += SAIL.vg[1] * st / 3600 / 60; SAIL.lon += SAIL.vg[0] * st / 3600 / (60 * Math.cos(SAIL.lat * D2R)); SAIL.dist += SAIL.v * st / 3600; SAIL.ms += st * 1000;
+    const nLat = SAIL.lat + SAIL.vg[1] * st / 3600 / 60, nLon = SAIL.lon + SAIL.vg[0] * st / 3600 / (60 * Math.cos(SAIL.lat * D2R));
+    const land = landAt(nLat, nLon);
+    if (land) runAground(land);                         // the shore: stay where you are
+    else {
+      SAIL.lat = nLat; SAIL.lon = nLon; SAIL.dist += SAIL.v * st / 3600;
+      // free again once clear of the spot where she touched (a little hysteresis, so the shore doesn't flicker)
+      if (SAIL.aground && Math.hypot((SAIL.lat - SAIL.agPos[0]) * 110540, (SAIL.lon - SAIL.agPos[1]) * 111320 * Math.cos(SAIL.lat * D2R)) > 150) SAIL.aground = null;
+    }
+    SAIL.ms += st * 1000;
     while (SAIL.ms >= SAIL.drNext) {                     // every half-hour glass the pilot logs the compass course and his estimate of the speed
       const course = SAIL.hdg - decl1492(SAIL.lon), est = SAIL.v * (1 + SAIL.drBias), c2 = course * D2R;
       SAIL.dr[0] += est * 0.5 * Math.cos(c2) / 60; SAIL.dr[1] += est * 0.5 * Math.sin(c2) / (60 * Math.cos(SAIL.dr[0] * D2R));
@@ -2579,9 +2641,10 @@ function sailRender(dtReal, now, c, xr) {
     } else if (isl.d - isl.rad < nearD) { nearD = isl.d - isl.rad; near = isl; }
   }
   SAIL.near = near; SAIL.nearD = nearD;
-  if (near && nearD < 4 * NM && !SAIL.landfall) {
-    SAIL.landfall = { name: near.n || 'an island', ms: SAIL.ms };
-    toast(`Landfall: ${near.n || 'an unnamed island'}, after ${((SAIL.ms - SAIL.startMs) / 864e5).toFixed(1)} days at sea. Your reckoning was ${Math.round(Math.hypot((SAIL.dr[0] - SAIL.lat) * 60, (SAIL.dr[1] - SAIL.lon) * 60 * Math.cos(SAIL.lat * D2R)))} nautical miles off.`, 14);
+  if (!SAIL.mainT || now - SAIL.mainT > 1000) { SAIL.mainT = now; SAIL.mainNM = mainlandNM(SAIL.lat, SAIL.lon); }
+  if (!SAIL.landfall) {
+    if (near && nearD < 4 * NM) landfallNow(near.n || 'an unnamed island');
+    else if (SAIL.mainNM < 4) landfallNow(mainName(SAIL.lat, SAIL.lon));
   }
   // clouds over nearby islands (by day), birds near land at dawn and dusk, weed in the Sargasso Sea
   let ci = 0;
@@ -2657,7 +2720,8 @@ function sailLines() {
   const l = [shipTime() + ' · ' + RATE_NAME[SAIL.rate],
     `Compass ${pointName(mag)} (${Math.round(mag)}°) · ${SAIL.v.toFixed(1)} knots · wind from ${pointName(SAIL.wind.from)} at ${Math.round(SAIL.wind.kn)} knots`,
     `Day ${Math.floor(days) + 1} · ${Math.round(SAIL.dist)} nautical miles run · your reckoning ${fmtLat(SAIL.dr[0])} ${fmtLon(SAIL.dr[1])}` + (SAIL.show.truth ? ` · true ${fmtLat(SAIL.lat)} ${fmtLon(SAIL.lon)}` : '')];
-  const a = Math.abs(angDiff(SAIL.hdg, SAIL.wind.from)); if (a < 64) l.push('Too close to the wind: the sails are luffing. Bear away.');
+  if (SAIL.aground) l.push(`At the shore of ${SAIL.aground}: steer back out to sea`);
+  else { const a = Math.abs(angDiff(SAIL.hdg, SAIL.wind.from)); if (a < 64) l.push('Too close to the wind: the sails are luffing. Bear away.'); }
   if (SAIL.quad) l.push(quadLine());
   return l;
 }
