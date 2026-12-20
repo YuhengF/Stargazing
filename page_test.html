@@ -1702,7 +1702,7 @@ function measureVR(s, want, native, rates) {
   const L = renderer.xr.getBaseLayer() || {}, gl = renderer.getContext();
   const W = L.framebufferWidth || L.textureWidth || 0, H = L.framebufferHeight || L.textureHeight || 0;
   let defH = 0;                                   // size the browser picks at scale 1.0, measured with a throwaway layer
-  try { defH = new XRWebGLLayer(s, gl, { framebufferScaleFactor: 1, antialias: false, depth: false }).framebufferHeight; } catch (e) {}
+  if (ON_QUEST) try { defH = new XRWebGLLayer(s, gl, { framebufferScaleFactor: 1, antialias: false, depth: false }).framebufferHeight; } catch (e) {}   // a second layer: skipped on PC browsers
   const got = defH && H ? H / defH : NaN;
   vrInfo = { want, native, w: Math.round(W / 2), h: H, got, rates, s };
   window.__vrInfo = { want, native, w: vrInfo.w, h: H, got, rates };
@@ -3670,7 +3670,30 @@ function pickTarget(xr) {
   return best;
 }
 
+// One mistake in a frame must never stop the frames: in VR the next frame is only asked for after this one returns,
+// so an error here would leave the headset showing its hourglass. Errors are caught, the frame is still drawn, and
+// the first error is shown on the page and in the headset.
+const LOOP = { frames: 0, lastXR: 0, err: null, errN: 0 }; window.__LOOP = LOOP;
+function loopError(e) {
+  LOOP.errN++;
+  if (LOOP.err) return;
+  LOOP.err = (e && e.message || String(e)) + (e && e.stack ? ' @ ' + e.stack.split('\n').slice(1, 3).map(l => l.trim()).join(' | ') : '');
+  console.error('frame loop', e);
+  try { note('Something in the page failed while drawing (please send this to the developer): ' + LOOP.err); } catch (x) {}
+  try { flash('Page error: ' + (e && e.message || e), 8); } catch (x) {}
+}
+setInterval(() => {                               // the PC screen says what the headset is doing
+  if (!renderer.xr.isPresenting) return;
+  const since = performance.now() - LOOP.lastXR;
+  if (since > 2500) note('The headset isn’t asking this page for frames. If Link’s menu or the floating desktop is open in the headset, close it with the Meta button on the right controller. If the hourglass stays, the page may still be loading stars: wait a little.');
+  else if (!LOOP.err) note(`In VR: ${Math.round(fpsNow)} frames a second${dropNow ? ` · ${dropNow} dropped` : ''}.`);
+}, 1000);
 renderer.setAnimationLoop((time, frame) => {
+  LOOP.frames++; if (frame) LOOP.lastXR = performance.now();
+  try { frameBody(time, frame); }
+  catch (e) { loopError(e); try { renderer.render(scene, camera); } catch (x) {} }
+});
+function frameBody(time, frame) {
   const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
   const xr = renderer.xr.isPresenting;
   if (xr) pollXR(dt, frame); else {
@@ -3798,7 +3821,7 @@ renderer.setAnimationLoop((time, frame) => {
   audioUpdate(dt, now);
   renderer.render(scene, camera);
   if (!window.__skyReady) { window.__skyReady = true; updateDom(); }
-});
+}
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
