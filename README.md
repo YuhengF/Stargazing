@@ -11,7 +11,7 @@ What it does, in brief:
 - **The real sky** for your place and time: 871,000 stars, the Milky Way, the planets, the Sun and the Moon, with names in English and Chinese.
 - **Realistic sky light:** moonlight, twilight, daylight and light pollution hide faint stars as they really do, using published models of sky brightness and human vision. Knobs let you turn moonlight and sunlight down.
 - **Your eyes adapt** to the dark over a few minutes, the way they do outdoors, so fainter stars fade in.
-- **A settings menu inside the headset:** time-lapse, sky light, set north and travel destinations without taking the headset off.
+- **A settings menu inside the headset:** time-lapse, sky light, date, place, travel destinations and the headset's own settings (refresh rate, foveation, star count) without taking the headset off.
 - **Time-lapse:** play the sky between any two dates, from real time up to 100 years a second, and watch the planets wander or the pole drift with precession.
 - **A telescope** that zooms in on any part of the sky.
 - **A 3D Moon** built from NASA's lunar maps, with its real phase, libration and eclipses.
@@ -105,7 +105,7 @@ Press **Zoom to Moon** (key **M**) to fly in. On a computer the page loads an 8K
 
 Press **Travel** (key **T**, or hold **Y** in VR) and you lift off from 1.5 km above where you're standing. From there you fly through a true 3D map of the stars, built from the AT-HYG catalogue with distances from the Gaia space telescope.
 
-- **Fly anywhere:** in VR, point the right controller and pull the trigger. The right stick ↔ sets the cruise speed, from a walk up to about a million light years a second. Near anything, speed is capped by how close it is, so you can't overshoot a planet.
+- **Fly anywhere:** in VR, point the right controller and pull the trigger. The right stick ↔ sets the cruise speed, from a walk up to about a million light years a second. Speed is capped only by what lies ahead: something you'd hit slows you in full, something you'll pass well clear of slows you a little, and anything behind you not at all. The readout names what is slowing you.
 - **Autopilot:** look at a star, planet or galaxy and press **X** (key **G**). The autopilot flies you there and slows down to arrive. A short hop to the Moon and a trip to Andromeda both take seconds.
 - **Approach a star and it grows smoothly:** first a brighter point, then a glow, then a disc with its true colour.
 - **Warp effect:** streaks of starlight at high speed (toggle with the right-stick click or **V**).
@@ -121,15 +121,22 @@ Press **Travel** (key **T**, or hold **Y** in VR) and you lift off from 1.5 km a
 
 From a distant star the familiar constellations come apart, because their stars lie at very different distances. Press **Grip** (key **L**) to draw the constellation lines in 3D and watch the shapes break up.
 
-**Beyond the star map.** The star catalogue reaches a few thousand light years. Further out, a model of the whole Milky Way takes over: a bar and bulge, four trailing spiral arms with the Sun between the Sagittarius and Perseus arms, blue young stars and pink star-forming regions along the arms, dark dust lanes, and globular clusters in the halo. The Large and Small Magellanic Clouds and the Andromeda Galaxy sit at their real distances and directions. Fly to them by looking at them and pressing **X**, or pick **Galactic centre**, **Above the Milky Way**, **Large Magellanic Cloud** or **Andromeda** in the settings menu.
+**Beyond the star map.** The star catalogue reaches a few thousand light years. Further out, a model of the whole Milky Way takes over: a bar and bulge, four trailing spiral arms with the Sun between the Sagittarius and Perseus arms, blue young stars and pink star-forming regions along the arms, dark dust lanes, and globular clusters in the halo. It is drawn three ways at once, each where it works best:
 
-<p><img src="docs/images/milky_way_above.jpg" width="60%" alt="The Milky Way seen from 45,000 parsecs above its disc, with the Magellanic Clouds to the left"></p>
+- **Glowing clouds** give the galaxy its depth and its edge-on look.
+- **A sharp disc texture** (17 pc detail, painted once when travel starts) takes over when you see a disc from well outside it, not edge-on: star clouds, bright clusters, pink knots and threads of dust stay crisp instead of blurring into haze. Andromeda gets one too.
+- **About 300,000 of the galaxy's brightest giants and supergiants** are real point stars, so flying into the bulge, an arm, a globular cluster or the Magellanic Clouds you see sharp stars around you, not fog. The Large and Small Magellanic Clouds and the Andromeda Galaxy sit at their real distances and directions. Fly to them by looking at them and pressing **X**, or pick **Galactic centre**, **Above the Milky Way**, **Large Magellanic Cloud** or **Andromeda** in the settings menu.
 
-*The Milky Way from above its disc, with the two Magellanic Clouds on the left.*
+<p>
+<img src="docs/images/milky_way_above.jpg" width="44%" alt="The Milky Way seen from 45,000 parsecs above its disc">
+<img src="docs/images/galactic_centre.jpg" width="54%" alt="Arriving 900 parsecs from the galactic centre: the bulge and its crowded stars, with the dust lane across it">
+</p>
+
+*Left: the Milky Way from above its disc. Right: arriving at the galactic centre, with the bulge's stars and the dust lane in front of it.*
 
 **Sound of the voyage** (it turns on when you start travelling): a soft chord that changes with your distance from the Sun, warm among the planets, open in the outer solar system, sparse between the stars and vast out among the galaxies. A rush of air rises with your speed, and a glassy shimmer joins in above a light year a second. Each planet has its own voice as you pass close: Venus a thick warm drone, Earth a gentle chord, Mars a dusty wind, Jupiter a deep hum with a sweeping radio hiss, Saturn slow bell tones, Uranus and Neptune icy glass and cold wind. A star you fly close to adds a low roar, pitched by its colour.
 
-**Keeping the headset smooth.** Stars too faint to notice (fainter than about magnitude 8.5) aren't drawn, which cuts the work about sevenfold, and if the headset still starts dropping frames the page quietly draws fewer faint stars until it keeps up.
+**Keeping the headset smooth.** The 1.2 million stars (the catalogue plus the galaxy's own) are sorted into about 2,900 small boxes, brightest first inside each box. Every so often each box hands the headset only the stars that could be bright enough to see from where you are, so it draws 20,000 to 160,000 stars instead of all of them, with no visible difference. If the headset still starts dropping frames, it quietly draws fewer faint stars until it keeps up. The settings menu's Headset tab shows frames per second and dropped frames, and lets you lower the refresh rate or raise foveation on the spot.
 
 ---
 
@@ -273,14 +280,14 @@ The page streams real recordings of crickets, wind and surf from Wikimedia Commo
 
 ## The settings menu in VR
 
-Hold **A** to open a settings panel in front of you. Point at it with the right controller and pull the trigger to choose; press **B** or **A** to close it.
+Hold **A** to open a settings panel in front of you. Point at it with the right controller and pull the trigger to choose; press **B** or **A** to close it. It has four tabs.
 
 <p><img src="docs/images/vr_menu.jpg" width="60%" alt="The settings menu inside the headset"></p>
 
-- **Time-lapse:** play and pause, slower and faster, stop, the four presets (tonight, this year, 100 years, pole drift), sky motion, loop and backwards.
-- **Sky light:** moonlight on or off, twilight and daylight on or off, and light pollution.
-- **View:** set north to where you're facing, night eyes, lines, ground and sound.
-- **Travel:** fly to the galactic centre, above the Milky Way, the Large Magellanic Cloud or Andromeda; fly home; leave travel.
+- **Sky:** the time-lapse (play and pause, slower and faster, stop, the four presets, sky motion, loop and backwards); sky light (moonlight, twilight and daylight, light pollution); and view (set north to where you're facing, night eyes, lines, ground, sound).
+- **Place & time:** now, an hour, a day, a month or a year either way, the clock speed, and eight places from Mauna Kea and the Atacama Desert to Sydney, Tromsø and the North Pole.
+- **Travel:** fly to the galactic centre, above the Milky Way, either Magellanic Cloud or Andromeda; fly home; leave travel; big stars, warp streaks and lines.
+- **Headset:** frames per second and dropped frames; refresh rate (72, 80, 90 or 120 Hz, applied at once); foveation (applied at once); how many catalogue stars to load; and render scale (used the next time you enter VR).
 
 **After recentring the headset.** Holding the Oculus button to recentre turns the headset's idea of "forward", which turns the sky with it. If the browser reports by how much, the page turns the sky back automatically. If not, face the real north (or wherever you want north to be) and choose **Set north to where I face**. The Quest has no compass the page can read, so it can't find true north by itself.
 

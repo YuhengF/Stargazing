@@ -188,7 +188,7 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
       <label>Stars (fewer if it stutters)
         <select id="rstars"><option value="all">871,000 · everything to magnitude 11</option><option value="v10">330,000 · to magnitude 10</option><option value="v9">126,000 · to magnitude 9</option></select>
       </label>
-      <p id="vrInfo">Pick settings here, then enter VR. In VR, press A or X to see what the headset actually gave you.</p>
+      <p id="vrInfo">Pick settings here, then enter VR. In VR, hold A and open the Headset tab to change these and see what the headset actually gave you.</p>
     </form>
   </details>
 </div>
@@ -981,7 +981,18 @@ const rayLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THR
 rayLine.renderOrder = 12; rayLine.visible = false; rayLine.frustumCulled = false; scene.add(rayLine);
 const rayDot = new THREE.Mesh(new THREE.CircleGeometry(0.008, 20), new THREE.MeshBasicMaterial({ color: 0xffc46b, depthTest: false }));
 rayDot.renderOrder = 13; rayDot.visible = false; scene.add(rayDot);
-const MENU = { open: false, hover: -1, rects: [], key: '', drawT: 0 };
+const MENU = { open: false, hover: -1, rects: [], key: '', drawT: 0, tab: 'sky' };
+const PLACES = [['Berkeley', 37.872, -122.273], ['Mauna Kea', 19.821, -155.468], ['Atacama Desert', -24.627, -70.404], ['Sydney', -33.868, 151.209],
+  ['Tromsø', 69.649, 18.956], ['Quito (equator)', -0.180, -78.468], ['Beijing', 39.904, 116.407], ['North Pole', 89.999, 0]];
+function shiftMonths(n) { if (ANIM.active) animStop(); const d = new Date(simMs()); d.setMonth(d.getMonth() + n); S.offset = d.getTime() - Date.now(); lastBodyMs = NaN; flash(statusTime().split('  ·  ')[0], 2); }
+function shiftHours(h) { if (ANIM.active) animStop(); S.offset += h * 36e5; lastBodyMs = NaN; flash(statusTime().split('  ·  ')[0], 2); }
+function setRefresh(r) {                          // the headset's refresh rate, live
+  const ses = renderer.xr.getSession(); VR.fps = r; saveVR(); $('rfps').value = String(r);
+  if (ses && ses.updateTargetFrameRate) ses.updateTargetFrameRate(r).then(() => flash(r + ' Hz', 1.5)).catch(() => flash('The headset refused ' + r + ' Hz')); else flash(r + ' Hz next time');
+}
+function setFoveationLive(v) { VR.fov = v; saveVR(); $('rfov').value = String(v); renderer.xr.setFoveation(v); flash('Foveation ' + FOV_NAME[v], 1.5); }
+function setStarSet(k) { STARS.count = k; $('rstars').value = k; try { localStorage.setItem('vrsky-stars', k); } catch (e) {} applyStarCount(); flash(STAR_SET_NAME[k] + ' stars', 1.5); }
+const STAR_SET_NAME = { all: '871,000', v10: '330,000', v9: '126,000' };
 const onOff = v => v ? 'on' : 'off';
 const LP_NAMES = { none: 'none', rural: 'rural', suburban: 'suburban', urban: 'bright suburb', city: 'city centre' };
 async function travelTo(name) {
@@ -998,7 +1009,37 @@ function alignNorth() {                           // 'north is the way I'm facin
   S.yaw = ((Math.atan2(-f.x, -f.z) / D2R) + 360) % 360; flash('North is now straight ahead', 2.2);
 }
 function menuSections() {
-  const tl = !TR.on && !SAIL.on, trv = !SAIL.on;
+  const tl = !TR.on && !SAIL.on, trv = !SAIL.on, ses = renderer.xr.getSession && renderer.xr.getSession();
+  if (MENU.tab === 'place') {
+    const live = !SAIL.on && !TR.on;
+    return [
+      ['Date and time  ·  ' + statusTime().split('  ·  ')[0], [
+        [['Now', () => { if (ANIM.active) animStop(); S.offset = 0; S.speed = 1; $('speed').value = '1'; lastBodyMs = NaN; flash('Now', 1.5); }, live], ['− 1 day', () => shiftHours(-24), live], ['− 1 hour', () => shiftHours(-1), live], ['+ 1 hour', () => shiftHours(1), live], ['+ 1 day', () => shiftHours(24), live]],
+        [['− 1 year', () => shiftMonths(-12), live], ['− 1 month', () => shiftMonths(-1), live], ['+ 1 month', () => shiftMonths(1), live], ['+ 1 year', () => shiftMonths(12), live]],
+        [['Clock: ' + SPEED_NAME[S.speed], () => cycleSpeed(), live]]]],
+      ['Place  ·  ' + statusPlace(), [
+        PLACES.slice(0, 4).map(([n, la, lo]) => [n, () => { setPlace(la, lo, n); flash(n, 1.5); }, live, S.place === n]),
+        PLACES.slice(4).map(([n, la, lo]) => [n, () => { setPlace(la, lo, n); flash(n, 1.5); }, live, S.place === n]),
+        'Any other place: type it in the Place box on the page before entering VR.']]];
+  }
+  if (MENU.tab === 'headset') {
+    const rates = ses && ses.supportedFrameRates ? [...ses.supportedFrameRates].map(Math.round) : [72, 90, 120];
+    const rl = renderLines();
+    return [
+      ['Performance', rl.length ? [rl[2], rl[0]] : ['(numbers appear in VR)']],
+      ['Refresh rate (lower is smoother if frames drop)', [rates.map(r => [r + ' Hz', () => setRefresh(r), true, Math.round(ses && ses.frameRate || VR.fps) === r])]],
+      ['Foveation (sharper centre, softer edges, less work)', [[0, 0.25, 0.5, 1].map(v => [FOV_NAME[v], () => setFoveationLive(v), true, VR.fov === v])]],
+      ['Stars in the catalogue', [Object.keys(STAR_SET_NAME).map(k => [STAR_SET_NAME[k], () => setStarSet(k), true, STARS.count === k])]],
+      ['Render scale (used the next time you enter VR)', [['1.0', 'native', '1.5', '2'].map(v => [v === 'native' ? 'Native' : v, () => { VR.scale = v; saveVR(); $('rscale').value = v; flash('Render scale ' + v + ' from the next session', 2); }, true, VR.scale === v])]]];
+  }
+  if (MENU.tab === 'travel') return [
+    ['Fly to', [
+      [['Galactic centre', () => travelTo('Galactic centre'), trv], ['Above the Milky Way', () => travelTo('above'), trv]],
+      [['Large Magellanic Cloud', () => travelTo('Large Magellanic'), trv], ['Small Magellanic Cloud', () => travelTo('Small Magellanic'), trv], ['Andromeda', () => travelTo('Andromeda'), trv]]]],
+    ['Travel', [
+      [[TR.on ? (TR.atHome ? 'Land at home' : 'Fly home') : 'Start travelling', () => TR.on ? goHome() : setTravel(true), trv], ['Leave travel', () => setTravel(false), TR.on]],
+      [['Big stars: ' + onOff(TR.exag > 1), () => $('tBig').click(), TR.on], ['Warp streaks: ' + onOff(TR.warp), () => { $('tWarp').click(); }, true],
+       ['Lines: ' + onOff(S.lines), () => setToggle('lines', !S.lines), true]]]]];
   return [
     ['Time-lapse', [
       [[ANIM.playing ? '❚❚ Pause' : '▶ Play', () => animPlay(!ANIM.playing, true), tl], ['− Slower', () => { setAnimRate(ANIM.speed / 2); if (!ANIM.active) animPlay(false, true); }, tl],
@@ -1013,33 +1054,40 @@ function menuSections() {
     ['View', [
       [['Set north to where I face', alignNorth, !SAIL.on], ['Night eyes: ' + onOff(S.adapt), () => setToggle('adapt', !S.adapt), true]],
       [['Lines: ' + onOff(S.lines), () => setToggle('lines', !S.lines), true], ['Ground: ' + onOff(S.ground), () => setToggle('ground', !S.ground), !TR.on && !SAIL.on], ['Sound: ' + onOff(S.sound), () => setToggle('sound', !S.sound), true]]]],
-    ['Travel', [
-      [['Galactic centre', () => travelTo('Galactic centre'), trv], ['Above the Milky Way', () => travelTo('above'), trv], ['Large Magellanic Cloud', () => travelTo('Large Magellanic'), trv]],
-      [['Andromeda', () => travelTo('Andromeda'), trv], [TR.on ? (TR.atHome ? 'Land at home' : 'Fly home') : 'Start travelling', () => TR.on ? goHome() : setTravel(true), trv], ['Leave travel', () => setTravel(false), TR.on]]]],
   ];
 }
 function drawMenu(force) {
   const secs = menuSections(), x = menuC.getContext('2d');
-  const key = JSON.stringify(secs.map(s => s[1].map(r => r.map(b => [b[0], b[2]])))) + MENU.hover;
+  const key = JSON.stringify(secs.map(s => [s[0], s[1].map(r => typeof r === 'string' ? r : r.map(b => [b[0], b[2], b[3]]))])) + MENU.hover + MENU.tab;
   if (key === MENU.key && !force) return; MENU.key = key;
   x.clearRect(0, 0, 1024, 980);
   x.fillStyle = 'rgba(8,12,26,.93)'; x.beginPath(); x.roundRect(4, 4, 1016, 972, 30); x.fill();
   x.strokeStyle = 'rgba(255,196,107,.35)'; x.lineWidth = 2; x.stroke();
   x.textBaseline = 'middle'; x.font = `600 40px ${FONT}`; x.fillStyle = '#eef1f8'; x.fillText('Settings', 36, 46);
   x.font = `500 22px ${FONT}`; x.fillStyle = '#aab6d2'; x.fillText('point with the right controller · trigger to choose · B or A to close', 230, 48);
-  MENU.rects = []; let y = 96;
+  MENU.rects = []; let y = 86;
+  { let bx = 36;                                  // tabs
+    for (const [id, name] of [['sky', 'Sky'], ['place', 'Place & time'], ['travel', 'Travel'], ['headset', 'Headset']]) {
+      x.font = `600 27px ${FONT}`; const w = x.measureText(name).width + 48, idx = MENU.rects.length, sel = MENU.tab === id;
+      MENU.rects.push({ x: bx, y, w, h: 56, act: () => { MENU.tab = id; } });
+      x.fillStyle = sel ? 'rgba(255,196,107,.22)' : idx === MENU.hover ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.05)'; x.beginPath(); x.roundRect(bx, y, w, 56, 28); x.fill();
+      x.strokeStyle = sel ? '#ffc46b' : 'rgba(255,255,255,.16)'; x.lineWidth = 2; x.stroke();
+      x.fillStyle = sel ? '#ffd38a' : '#dfe5f3'; x.textAlign = 'center'; x.fillText(name, bx + w / 2, y + 29); x.textAlign = 'left'; bx += w + 12;
+    }
+    y += 76; }
   for (const [title, rows] of secs) {
-    x.font = `600 26px ${FONT}`; x.fillStyle = '#ffc46b'; x.fillText(title, 36, y + 14); y += 36;
+    x.font = `600 26px ${FONT}`; x.fillStyle = '#ffc46b'; x.fillText(title, 36, y + 14, 952); y += 36;
     for (const row of rows) {
+      if (typeof row === 'string') { x.font = `500 23px ${FONT}`; x.fillStyle = '#aab6d2'; x.fillText(row, 40, y + 18, 944); y += 42; continue; }
       let bx = 36; x.font = `500 26px ${FONT}`;
       const widths = row.map(b => Math.max(120, x.measureText(b[0]).width + 40)), total = widths.reduce((a, w) => a + w, 0) + 12 * (row.length - 1);
       const scale = total > 952 ? 952 / total : 1;
       row.forEach((b, i) => {
         const w = widths[i] * scale, h = 58, idx = MENU.rects.length, act = b[1] && b[2];
         MENU.rects.push({ x: bx, y, w, h, act: act ? b[1] : null });
-        if (b[1]) { x.fillStyle = idx === MENU.hover && act ? 'rgba(255,196,107,.32)' : act ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.03)';
-          x.beginPath(); x.roundRect(bx, y, w, h, 14); x.fill(); x.strokeStyle = idx === MENU.hover && act ? '#ffc46b' : 'rgba(255,255,255,.14)'; x.lineWidth = 2; x.stroke(); }
-        x.fillStyle = !b[2] ? 'rgba(200,210,235,.35)' : / on$/.test(b[0]) ? '#ffd38a' : b[1] ? '#eef1f8' : '#9fd8f0';
+        if (b[1]) { x.fillStyle = idx === MENU.hover && act ? 'rgba(255,196,107,.32)' : b[3] ? 'rgba(255,196,107,.16)' : act ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.03)';
+          x.beginPath(); x.roundRect(bx, y, w, h, 14); x.fill(); x.strokeStyle = idx === MENU.hover && act || b[3] ? '#ffc46b' : 'rgba(255,255,255,.14)'; x.lineWidth = 2; x.stroke(); }
+        x.fillStyle = !b[2] ? 'rgba(200,210,235,.35)' : / on$/.test(b[0]) || b[3] ? '#ffd38a' : b[1] ? '#eef1f8' : '#9fd8f0';
         x.textAlign = 'center'; x.fillText(b[0], bx + w / 2, y + h / 2 + 1, w - 16); x.textAlign = 'left';
         bx += w + 12 * scale;
       });
@@ -1755,7 +1803,7 @@ const MH = -0.5, NB = 6;                          // stars brighter than MH (aft
 const GLOW_D = 1.5e5;                             // depth of distant star glows: behind every planet
 const TR = { on: false, loading: false, P: null, abs: null, ci: null, n: 0, nAct: 0, pts: null, lineObj: null, lineSeg: [], dmax2: null,
   cand: new Set(), sweep: 0, bright: [], ship: [0, 0, 0], vel: [0, 0, 0], cruise: 0.3, push: 0, auto: null, depMs: 0, home: [0, 0, 0],
-  exag: 1, expo: 1, targets: [], aimW: null, hMin: 1, ppd: 20 };
+  exag: 1, expo: 1, targets: [], aimW: null, n0: 0, nT: 0, hMin: 1, hCap: 1, capName: '', moveDir: null, ppd: 20 };
 
 // ---- the star file: shared by the Earth view (faint stars when zoomed) and by travel
 const STARS = { ready: null, deepGeos: [], count: 'all' };
@@ -1883,10 +1931,14 @@ function loadStars() {
     const bin = atob((await r.text()).trim()), n = STARS_INFO.n;
     if (bin.length !== n * 15) throw new Error('unexpected size');
     const u8 = new Uint8Array(n * 15); for (let i = 0; i < u8.length; i++) u8[i] = bin.charCodeAt(i);
-    const P = new Float32Array(u8.buffer, 0, n * 3), absQ = u8.subarray(n * 12, n * 13), bvQ = u8.subarray(n * 13, n * 14), vQ = u8.subarray(n * 14, n * 15);
+    // the catalogue, then the galaxy's own stars beyond it (see makeGalStars)
+    const gs = makeGalStars(), nT = gs.n, N2 = n + nT;
+    const P = new Float32Array(N2 * 3), absQ = new Uint8Array(N2), bvQ = new Uint8Array(N2), vQ = new Uint8Array(N2);
+    P.set(new Float32Array(u8.buffer, 0, n * 3)); P.set(gs.P, n * 3);
+    absQ.set(u8.subarray(n * 12, n * 13)); absQ.set(gs.absQ, n); bvQ.set(u8.subarray(n * 13, n * 14)); bvQ.set(gs.bvQ, n); vQ.set(u8.subarray(n * 14, n * 15));
     const lut = Array.from({ length: 256 }, (_, k) => bvColor(k / 100 - 0.5).map(x => Math.round(x * 255)));
-    const col = new Uint8Array(n * 3), abs = new Float32Array(n), ci = new Float32Array(n), dmax2 = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
+    const col = new Uint8Array(N2 * 3), abs = new Float32Array(N2), ci = new Float32Array(N2), dmax2 = new Float32Array(N2);
+    for (let i = 0; i < N2; i++) {
       const c = lut[bvQ[i]]; col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2];
       abs[i] = absQ[i] === 255 ? 99 : absQ[i] / 8 - 12; ci[i] = bvQ[i] / 100 - 0.5;
       const dm = absQ[i] === 255 ? 0 : 10 ** ((MH + 3 - abs[i]) / 5 + 1); dmax2[i] = dm * dm;   // where it could start to need a glow
@@ -1898,17 +1950,84 @@ function loadStars() {
       const p = new THREE.Points(g, deepMat); p.frustumCulled = false; p.renderOrder = 1; deep.add(p); STARS.deepGeos.push([g, a, b]);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', aPos); g.setAttribute('aCol', aCol); g.setAttribute('aAbsQ', aAbs);
+    SV.attr = new THREE.BufferAttribute(new Uint32Array(N2), 1); SV.attr.setUsage(THREE.DynamicDrawUsage); g.setIndex(SV.attr); g.setDrawRange(0, 0);
     TR.pts = new THREE.Points(g, travelMat); TR.pts.frustumCulled = false; TR.pts.renderOrder = 1; TR.pts.visible = false; scene.add(TR.pts);
-    Object.assign(TR, { P, abs, ci, n, dmax2 });
+    Object.assign(TR, { P, abs, ci, n, dmax2, absQ, n0: n, nT });
     applyStarCount();
     return true;
   })();
 }
 function applyStarCount() {
   const N = STARS_INFO.counts[STARS.count] || STARS_INFO.n; TR.nAct = N;
-  if (TR.pts) TR.pts.geometry.setDrawRange(0, N);
+  if (TR.pts) { SV.order = null; SV.mUsed = -99; if (TR.on) updateStarIndex(true); }
   for (const [g, a, b] of STARS.deepGeos) g.setDrawRange(a, Math.max(0, Math.min(b, N) - a));
   TR.cand.clear(); if (TR.on) fullSweep();
+}
+// ---- travel: draw only the stars that could be seen from where you are
+// Hundreds of thousands of stars each cost the headset work every frame even when they end up too faint to draw.
+// So the stars go into an octree of small boxes, sorted inside each box brightest (absolute magnitude) first. Every
+// so often each box hands the GPU just the run of its stars that could beat the cut-off from the nearest point of the
+// box, as seen from anywhere within rho of where you are; the list is rebuilt once you have moved half of rho.
+const SV = { attr: null, order: null, lS: null, lN: null, box: null, nLeaf: 0, pos: [0, 0, 0], rho: 0, mUsed: -99, drawn: 0, builds: 0 };
+function buildStarTree() {
+  const P = TR.P, aq = TR.absQ, N = TR.nAct;
+  const ids = new Uint32Array(N + TR.nT); let m = 0;
+  for (let i = 0; i < N; i++) if (aq[i] !== 255) ids[m++] = i;     // no distance: not placed in 3D
+  for (let i = TR.n0; i < TR.n0 + TR.nT; i++) ids[m++] = i;         // the galaxy's stars are always in
+  const tmp = new Uint32Array(m), oct = new Uint8Array(m), LEAF = 1536;
+  const lS = [], lN = [], box = [];
+  let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (let k = 0; k < m; k++) for (let j = 0; j < 3; j++) { const v = P[ids[k] * 3 + j]; if (v < lo[j]) lo[j] = v; if (v > hi[j]) hi[j] = v; }
+  const cnt = new Uint32Array(256);
+  const leaf = (s, e) => {                                              // a box: tight bounds, stars sorted by absolute magnitude
+    const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; cnt.fill(0);
+    for (let k = s; k < e; k++) { const i = ids[k]; cnt[aq[i]]++; for (let j = 0; j < 3; j++) { const v = P[i * 3 + j]; if (v < b[j]) b[j] = v; if (v > b[j + 3]) b[j + 3] = v; } }
+    for (let q = 0, acc = s; q < 256; q++) { const c = cnt[q]; cnt[q] = acc; acc += c; }
+    for (let k = s; k < e; k++) tmp[cnt[aq[ids[k]]]++] = ids[k];
+    ids.set(tmp.subarray(s, e), s); lS.push(s); lN.push(e - s); box.push(...b);
+  };
+  const split = (s, e, cx, cy, cz, h, depth) => {
+    if (e - s <= LEAF || depth > 18) { if (e > s) leaf(s, e); return; }
+    const c8 = [0, 0, 0, 0, 0, 0, 0, 0];
+    for (let k = s; k < e; k++) { const i = ids[k] * 3, o = (P[i] > cx ? 1 : 0) | (P[i + 1] > cy ? 2 : 0) | (P[i + 2] > cz ? 4 : 0); oct[k] = o; c8[o]++; }
+    const st = [s]; for (let o = 0; o < 8; o++) st.push(st[o] + c8[o]);
+    const w = st.slice(0, 8); for (let k = s; k < e; k++) tmp[w[oct[k]]++] = ids[k];
+    ids.set(tmp.subarray(s, e), s);
+    const q = h / 2;
+    for (let o = 0; o < 8; o++) split(st[o], st[o + 1], cx + (o & 1 ? q : -q), cy + (o & 2 ? q : -q), cz + (o & 4 ? q : -q), q, depth + 1);
+  };
+  const h0 = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + 1;
+  split(0, m, (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2, h0, 0);
+  Object.assign(SV, { order: ids.subarray(0, m), lS: Uint32Array.from(lS), lN: Uint32Array.from(lN), box: Float32Array.from(box), nLeaf: lS.length });
+}
+function starCutMag() {                           // the faintest apparent magnitude the travel shader can still draw, plus a margin
+  const ppd = camera.projectionMatrix.elements[5] * starU.uViewH.value * 0.5 * D2R;
+  const zoomG = 2 * Math.log10(Math.max(1, ppd / 32));
+  return 8.80 + 2.5 * Math.log10(Math.max(1e-6, S.gain * TR.expo) / travelU.uCut.value) + zoomG;
+}
+function updateStarIndex(force) {
+  if (!TR.pts || !TR.absQ) return;
+  if (!SV.order) buildStarTree();
+  const [sx, sy, sz] = TR.ship, mNow = starCutMag();
+  const moved = Math.hypot(sx - SV.pos[0], sy - SV.pos[1], sz - SV.pos[2]);
+  if (!force && moved < SV.rho * 0.5 && mNow <= SV.mUsed && mNow > SV.mUsed - 1.2) return;
+  const v = Math.hypot(...TR.vel), rho = Math.max(0.3, 0.004 * Math.hypot(sx, sy, sz), v * 0.35);   // how far you may get before the next rebuild
+  const mUse = window.__svAll ? 99 : mNow + 0.4, idx = SV.attr.array, ord = SV.order, aq = TR.absQ, B = SV.box;
+  let w = 0;
+  for (let L = 0; L < SV.nLeaf; L++) {
+    const o = L * 6, dx = Math.max(B[o] - sx, 0, sx - B[o + 3]), dy = Math.max(B[o + 1] - sy, 0, sy - B[o + 4]), dz = Math.max(B[o + 2] - sz, 0, sz - B[o + 5]);
+    const d = Math.hypot(dx, dy, dz) - rho, s0 = SV.lS[L], n0 = SV.lN[L];
+    let k = n0;
+    if (d > 0) {
+      const ql = (mUse - 5 * Math.log10(d / 10) + 12) * 8;           // absolute-magnitude cut for this box, in the file's steps
+      if (ql < 0) continue;
+      if (ql < 255) { let a = 0, b = n0; while (a < b) { const c = (a + b) >> 1; if (aq[ord[s0 + c]] <= ql) a = c + 1; else b = c; } k = a; }
+    }
+    if (k) { idx.set(ord.subarray(s0, s0 + k), w); w += k; }
+  }
+  SV.attr.clearUpdateRanges(); SV.attr.addUpdateRange(0, Math.max(w, 1)); SV.attr.needsUpdate = true;
+  TR.pts.geometry.setDrawRange(0, w);
+  SV.pos = [sx, sy, sz]; SV.rho = rho; SV.mUsed = mUse; SV.drawn = w; SV.builds++;
 }
 
 async function loadTravel() {
@@ -1923,6 +2042,7 @@ async function loadTravel() {
     TR.targets = TRAVEL_NAMES.map(([i, en, zh, sp, ly]) => { const [kind, lum] = describeStar(sp, TR.abs[i]);
       return { i, name: zh ? en + '  ' + zh : en, v: [0, 0, 1], m: 99, d: 0, pos: starPos(i),
         sub: i === 0 ? 'our star · yellow main-sequence star · home' : kind + ' · ' + lum + ' · ' + fmtLy(ly) + ' from the Sun' }; });
+    TR.nameOf = new Map(TR.targets.map(t => [t.i, t.name.split('  ')[0]]));
     if (!TR.gal) TR.gal = makeGalaxy();
     TR.targets = TR.targets.concat(GAL_TARGETS.map(t => ({ ...t, v: [0, 0, 1], m: 3, d: 0 })));
     return true;
@@ -1942,18 +2062,79 @@ const GAL_R0 = 8200, GAL_ZSUN = 20;
 const GAL2EQ = [[-0.0548755604, 0.4941094279, -0.8676661490], [-0.8734370902, -0.4448296300, -0.1980763734], [-0.4838350155, 0.7469822445, 0.4559837762]];
 const galToEq = (x, y, z) => [GAL2EQ[0][0] * x + GAL2EQ[0][1] * y + GAL2EQ[0][2] * z, GAL2EQ[1][0] * x + GAL2EQ[1][1] * y + GAL2EQ[1][2] * z, GAL2EQ[2][0] * x + GAL2EQ[2][1] * y + GAL2EQ[2][2] * z];
 const GAL_CENTRE = galToEq(GAL_R0, 0, -GAL_ZSUN);
-const GAL_NORTH = galToEq(0, 0, 1);
+const GAL_NORTH = galToEq(0, 0, 1), GAL_EX = galToEq(1, 0, 0), GAL_EY = galToEq(0, 1, 0);
+// four trailing logarithmic arms, pitch 12°, crossing the Sun's direction 6.9 kpc out (Sagittarius); arms aren't perfect spirals
+const ARM_TANP = Math.tan(12 * D2R), ARM_SINP = Math.sin(12 * D2R), ARM_R = 6900;
+const armWob = (R, j) => 0.2 * Math.sin(R / 2300 + j * 1.7) + 0.09 * Math.sin(R / 870 + j * 0.6);
+const armPhi = (R, j) => Math.PI + Math.log(R / ARM_R) / ARM_TANP + j * Math.PI / 2 + armWob(R, j);
+function armS(x, y) {                             // signed distance (pc) across the nearest arm, + = on its outer side
+  const R = Math.max(Math.hypot(x, y), 1), phi = Math.atan2(y, x); let best = 1e9;
+  for (let j = 0; j < 4; j++) { let a = (phi - armPhi(R, j) + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI;
+    const sj = -(a - Math.PI) * R * ARM_SINP; if (Math.abs(sj) < Math.abs(best)) best = sj; }
+  return best;
+}
+
+// ---- the galaxy's own stars: ~300,000 giants and supergiants spread through the bar, disc, arms, globular clusters and
+// the Magellanic Clouds. Each stands for a great many unresolved stars, but drawn as real point stars they give the
+// galaxy crisp detail from inside it (the soft clouds above carry nearly all of its light). Close to the Sun the
+// catalogue takes over, so they thin out within ~2 kpc of it.
+function makeGalStars() {
+  let sd = 2718; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  const P = [], aq = [], bq = [], sun = [-GAL_R0, 0, GAL_ZSUN];
+  const add = (x, y, z, M, ci, near = true) => {
+    if (near) { const d = Math.hypot(x - sun[0], y - sun[1], z - sun[2]); if (rnd() > THREE.MathUtils.smoothstep(d, 1000, 2500)) return; }
+    P.push(...galToEq(x + GAL_R0, y, z - GAL_ZSUN)); aq.push(Math.max(0, Math.min(254, Math.round((M + 12) * 8)))); bq.push(Math.max(0, Math.min(255, Math.round((ci + 0.5) * 100))));
+  };
+  const giant = () => [-1.2 - 4.0 * rnd() ** 1.5, 0.95 + 0.6 * rnd()];   // the brightest red giants: M −1.2 to −5.2
+  const barA = -27 * D2R;
+  for (let i = 0; i < 70000; i++) { const u = gauss() * 1500, v = gauss() * 560, z = gauss() * 420 * (0.6 + 0.4 * Math.exp(-Math.abs(u) / 1500));
+    add(u * Math.cos(barA) - v * Math.sin(barA), u * Math.sin(barA) + v * Math.cos(barA), z, ...giant()); }
+  for (let i = 0; i < 15000; i++) { const r = 60 + Math.abs(gauss()) * 160; const ct = (2 * rnd() - 1) * 0.5, st = Math.sqrt(1 - ct * ct), ph = rnd() * 2 * Math.PI;   // the crowded nuclear region
+    add(r * st * Math.cos(ph), r * st * Math.sin(ph), r * ct, -1.5 - 4.5 * rnd() ** 1.3, 0.7 + 0.9 * rnd()); }
+  for (let n = 0; n < 110000;) { const R = -2600 * Math.log(rnd() * rnd() + 1e-9); if (R < 1200 || R > 17000) continue;
+    const phi = rnd() * Math.PI * 2, x = R * Math.cos(phi), y = R * Math.sin(phi);
+    if (rnd() > 0.45 + 0.55 * Math.exp(-((armS(x, y) / 750) ** 2))) continue;
+    add(x, y, gauss() * 260, ...giant()); n++; }
+  for (let n = 0; n < 60000;) { const j = Math.floor(rnd() * 4), R = 3000 - 3500 * Math.log(rnd() + 1e-9); if (R > 16500) continue;   // young arms: blue supergiants, some red
+    const Rr = R + gauss() * (230 + 0.022 * R) / Math.cos(Math.atan(ARM_TANP)), phi = armPhi(R, j);
+    const red = rnd() < 0.1; add(Rr * Math.cos(phi), Rr * Math.sin(phi), gauss() * 70, red ? -4.5 - 3 * rnd() ** 2 : -2.5 - 6 * rnd() ** 2.2, red ? 1.6 + 0.3 * rnd() : -0.25 + 0.4 * rnd()); n++; }
+  for (let i = 0; i < 160; i++) {                                    // globular clusters: tight balls of 150 old giants
+    const r = -4500 * Math.log(rnd() + 1e-9) + 500; if (r > 35000) continue;
+    const ct = 2 * rnd() - 1, st = Math.sqrt(1 - ct * ct), ph = rnd() * Math.PI * 2, cx = r * st * Math.cos(ph), cy = r * st * Math.sin(ph), cz = r * ct;
+    for (let k = 0; k < 150; k++) { const q = Math.abs(gauss()) * 6 + 1, a = rnd() * 2 * Math.PI, c = 2 * rnd() - 1, sq = Math.sqrt(1 - c * c);
+      add(cx + q * sq * Math.cos(a), cy + q * sq * Math.sin(a), cz + q * c, -0.3 - 3 * rnd() ** 2, 0.8 + 0.5 * rnd(), false); }
+  }
+  const sat = (lDeg, bDeg, dist, n, rad) => {
+    const l = lDeg * D2R, b = bDeg * D2R, cx = dist * Math.cos(b) * Math.cos(l), cy = dist * Math.cos(b) * Math.sin(l), cz = dist * Math.sin(b);
+    for (let i = 0; i < n; i++) { const e = galToEq(cx + gauss() * rad, cy + gauss() * rad * 0.8, cz + gauss() * rad * 0.5), blue = rnd() < 0.5;
+      P.push(...e); aq.push(Math.round(((blue ? -2 - 5 * rnd() ** 2 : -0.5 - 3.5 * rnd() ** 1.5) + 12) * 8)); bq.push(Math.round(((blue ? -0.2 + 0.4 * rnd() : 1.0 + 0.5 * rnd()) + 0.5) * 100)); }
+  };
+  sat(280.47, -32.89, 49970, 22000, 1300); sat(302.80, -44.30, 62400, 9000, 650);
+  return { P: Float32Array.from(P), absQ: Uint8Array.from(aq), bvQ: Uint8Array.from(bq), n: aq.length };
+}
+const M31 = (() => {   // Andromeda: 765 kpc, inclined 77°, major axis at position angle 38°
+  const ra = 10.6847 * D2R, de = 41.2690 * D2R, s = [Math.cos(de) * Math.cos(ra), Math.cos(de) * Math.sin(ra), Math.sin(de)], D = 765000;
+  const north = [-Math.sin(de) * Math.cos(ra), -Math.sin(de) * Math.sin(ra), Math.cos(de)], east = [-Math.sin(ra), Math.cos(ra), 0];
+  const pa = 38 * D2R, inc = 77 * D2R, m = [0, 1, 2].map(j => Math.cos(pa) * north[j] + Math.sin(pa) * east[j]), w = [0, 1, 2].map(j => -Math.sin(pa) * north[j] + Math.cos(pa) * east[j]);
+  const q = [0, 1, 2].map(j => Math.cos(inc) * w[j] + Math.sin(inc) * s[j]), nrm = [0, 1, 2].map(j => -Math.sin(inc) * w[j] + Math.cos(inc) * s[j]);
+  return { s, D, m, q, nrm, C: s.map(x => x * D) };
+})();
 const GAL_VS = `
-attribute vec3 aCol; attribute float aR, aB, aK;                       // cloud radius (pc), surface brightness, 0 = Milky Way, 1 = another galaxy
-uniform vec3 uShipHi, uShipLo, uCenter; uniform mat3 uRot; uniform float uViewH, uGain, uFadeMW, uFadeExt;
+attribute vec3 aCol; attribute float aR, aB, aK, aT;                   // cloud radius (pc), surface brightness, 0 = Milky Way, 1 = another galaxy, which disc texture
+uniform vec3 uShipHi, uShipLo, uCenter, uN1, uN2; uniform mat3 uRot; uniform float uViewH, uGain, uFadeMW, uFadeExt, uOn1, uOn2;
 varying vec3 vCol; varying float vI;
 void main(){
   vec3 rel = (position - uShipHi) - uShipLo; float d = max(length(rel), 1e-6);
   gl_Position = projectionMatrix * viewMatrix * vec4(uCenter + uRot * (rel / d) * 520.0, 1.0);
   float ppd = projectionMatrix[1][1] * uViewH * 0.5 * 0.0174533;
   float true_px = 2.0 * aR / d * 57.29578 * ppd, px = clamp(true_px, 1.5, 36.0);
-  float near = smoothstep(aR * 2.5, aR * 9.0, d);                       // inside a cloud you see through it
+  float near = smoothstep(aR * 3.0, aR * 12.0, d);                      // inside a cloud you see through it, to its stars
   float I = uGain * mix(uFadeMW, uFadeExt, aK) * aB * min(1.0, true_px * true_px / (px * px)) * near;   // too small to see: its light spreads over a pixel
+  if (aT > 0.5) {                                                       // seen from well outside, the sharp disc texture shows this part instead
+    float ca = abs(dot(rel / d, aT < 1.5 ? uN1 : uN2)), on = aT < 1.5 ? uOn1 : uOn2;
+    I *= 1.0 - on * smoothstep(0.10, 0.28, ca) * smoothstep(900.0, 2200.0, d);
+  }
   vI = I; vCol = aCol;
   gl_PointSize = I < 0.0015 ? 0.0 : px;
 }`;
@@ -1966,24 +2147,17 @@ void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float r2 = dot(p, p); if (r2 > 
 function makeGalaxy() {
   let sd = 1492; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
   const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
-  const tanP = Math.tan(12 * D2R), ARM_R = 6900;                     // an arm crosses the Sun's direction 6.9 kpc out (Sagittarius)
-  const wob = (R, j) => 0.2 * Math.sin(R / 2300 + j * 1.7) + 0.09 * Math.sin(R / 870 + j * 0.6);   // arms aren't perfect spirals
-  const armPhi = (R, j) => Math.PI + Math.log(R / ARM_R) / tanP + j * Math.PI / 2 + wob(R, j);   // trailing: further out = further round
-  const armDist = (x, y) => {                                         // how far a point (centre frame) is from the nearest arm, pc
-    const R = Math.hypot(x, y), phi = Math.atan2(y, x); let best = 1e9;
-    for (let j = 0; j < 4; j++) { const dphi = ((phi - armPhi(R, j)) % (Math.PI / 2) + Math.PI * 2.5) % (Math.PI / 2) - Math.PI / 4;   // to the nearest turn of this arm
-      best = Math.min(best, Math.abs(dphi) * R * Math.sin(Math.atan(1 / tanP))); }
-    return best;
-  };
-  const glow = { pos: [], col: [], r: [], b: [], k: [] }, dust = { pos: [], col: [], r: [], b: [], k: [] };
+  const tanP = ARM_TANP, armDist = (x, y) => Math.abs(armS(x, y));
+  const glow = { pos: [], col: [], r: [], b: [], k: [], t: [] }, dust = { pos: [], col: [], r: [], b: [], k: [], t: [] };
   // centre frame: origin at the galactic centre, x from the Sun towards the centre, z to the north galactic pole
-  const put = (L, x, y, z, col, r, b, k = 0) => { const e = galToEq(x + GAL_R0, y, z - GAL_ZSUN); L.pos.push(...e); L.col.push(...col); L.r.push(r); L.b.push(b); L.k.push(k); };
+  // t: 1 = part of the disc that the sharp disc texture shows from outside (these points fade there), 0 = always a point
+  const put = (L, x, y, z, col, r, b, t = 1) => { const e = galToEq(x + GAL_R0, y, z - GAL_ZSUN); L.pos.push(...e); L.col.push(...col); L.r.push(r); L.b.push(b); L.k.push(0); L.t.push(t); };
   const tint = (c, s) => c.map(v => Math.min(1, v * (1 - s / 2 + s * rnd())));
   // bar and bulge
   const barA = -27 * D2R;
   for (let i = 0; i < 14000; i++) {
     const u = gauss() * 1500, v = gauss() * 560, z = gauss() * 420 * (0.6 + 0.4 * Math.exp(-Math.abs(u) / 1500));
-    put(glow, u * Math.cos(barA) - v * Math.sin(barA), u * Math.sin(barA) + v * Math.cos(barA), z, tint([1.0, 0.80, 0.56], 0.15), 220, 0.11);
+    put(glow, u * Math.cos(barA) - v * Math.sin(barA), u * Math.sin(barA) + v * Math.cos(barA), z, tint([1.0, 0.80, 0.56], 0.15), 220, 0.075, 0);
   }
   // old disc, a little denser along the arms
   for (let n = 0; n < 50000;) {
@@ -2006,23 +2180,21 @@ function makeGalaxy() {
   for (let i = 0; i < 160; i++) {
     const r = -4500 * Math.log(rnd() + 1e-9) + 500; if (r > 35000) continue;
     const ct = 2 * rnd() - 1, st = Math.sqrt(1 - ct * ct), ph = rnd() * Math.PI * 2;
-    put(glow, r * st * Math.cos(ph), r * st * Math.sin(ph), r * ct, [1.0, 0.9, 0.74], 22, 1.0);
+    put(glow, r * st * Math.cos(ph), r * st * Math.sin(ph), r * ct, [1.0, 0.9, 0.74], 22, 1.0, 0);
   }
   // other galaxies: the Magellanic Clouds and Andromeda (distances and positions from the usual catalogues)
-  const satellite = (lDeg, bDeg, dist, n, rad, col) => {
+  const nMW = glow.r.length;                                         // everything after this is another galaxy
+  const satellite = (lDeg, bDeg, dist, n, rad, col) => {             // many small clouds: knotty, not one soft blur
     const l = lDeg * D2R, b = bDeg * D2R, cx = dist * Math.cos(b) * Math.cos(l), cy = dist * Math.cos(b) * Math.sin(l), cz = dist * Math.sin(b);
-    for (let i = 0; i < n; i++) { const e = galToEq(cx + gauss() * rad, cy + gauss() * rad * 0.8, cz + gauss() * rad * 0.5);
-      glow.pos.push(...e); glow.col.push(...tint(col, 0.25)); glow.r.push(rad * 0.18); glow.b.push(0.05); glow.k.push(1); }
+    for (let i = 0; i < n; i++) { const c = rnd() < 0.3 ? 0.45 : 1, e = galToEq(cx + gauss() * rad * c, cy + gauss() * rad * 0.8 * c, cz + gauss() * rad * 0.5 * c);
+      glow.pos.push(...e); glow.col.push(...tint(rnd() < 0.08 ? [1.0, 0.55, 0.7] : col, 0.25)); glow.r.push(rad * 0.1); glow.b.push(0.048); glow.k.push(1); glow.t.push(0); }
   };
-  satellite(280.47, -32.89, 49970, 5000, 1300, [0.86, 0.88, 1.0]);   // Large Magellanic Cloud
-  satellite(302.80, -44.30, 62400, 2200, 650, [0.84, 0.88, 1.0]);    // Small Magellanic Cloud
+  satellite(280.47, -32.89, 49970, 15000, 1300, [0.86, 0.88, 1.0]);   // Large Magellanic Cloud
+  satellite(302.80, -44.30, 62400, 6500, 650, [0.84, 0.88, 1.0]);    // Small Magellanic Cloud
   {   // Andromeda: 765 kpc, inclined 77°, major axis at position angle 38°
-    const ra = 10.6847 * D2R, de = 41.2690 * D2R, s = [Math.cos(de) * Math.cos(ra), Math.cos(de) * Math.sin(ra), Math.sin(de)], D = 765000;
-    const north = [-Math.sin(de) * Math.cos(ra), -Math.sin(de) * Math.sin(ra), Math.cos(de)], east = [-Math.sin(ra), Math.cos(ra), 0];
-    const pa = 38 * D2R, inc = 77 * D2R, m = [0, 1, 2].map(j => Math.cos(pa) * north[j] + Math.sin(pa) * east[j]), w = [0, 1, 2].map(j => -Math.sin(pa) * north[j] + Math.cos(pa) * east[j]);
-    const q = [0, 1, 2].map(j => Math.cos(inc) * w[j] + Math.sin(inc) * s[j]), nrm = [0, 1, 2].map(j => -Math.sin(inc) * w[j] + Math.cos(inc) * s[j]);
-    const add = (a, b2, c, col, r, br) => { glow.pos.push(...[0, 1, 2].map(j => s[j] * D + m[j] * a + q[j] * b2 + nrm[j] * c)); glow.col.push(...tint(col, 0.2)); glow.r.push(r); glow.b.push(br); glow.k.push(1); };
-    for (let i = 0; i < 2000; i++) add(gauss() * 1600, gauss() * 1600, gauss() * 1100, [1.0, 0.82, 0.6], 260, 0.16);
+    const { s, D, m, q, nrm } = M31;
+    const add = (a, b2, c, col, r, br, t = 2) => { glow.pos.push(...[0, 1, 2].map(j => s[j] * D + m[j] * a + q[j] * b2 + nrm[j] * c)); glow.col.push(...tint(col, 0.2)); glow.r.push(r); glow.b.push(br); glow.k.push(1); glow.t.push(t); };
+    for (let i = 0; i < 2000; i++) add(gauss() * 1600, gauss() * 1600, gauss() * 1100, [1.0, 0.82, 0.6], 260, 0.16, 0);
     for (let n = 0; n < 7000;) { const R = -5000 * Math.log(rnd() * rnd() + 1e-9); if (R > 26000) continue; const ph = rnd() * Math.PI * 2;
       const ring = Math.exp(-(((R - 10500) / 2200) ** 2)); if (rnd() > 0.35 + 0.65 * ring) continue;
       add(R * Math.cos(ph), R * Math.sin(ph), gauss() * 300, ring > 0.5 ? [0.75, 0.84, 1.0] : [1.0, 0.88, 0.72], 220, 0.09); n++; }
@@ -2031,15 +2203,137 @@ function makeGalaxy() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(L.pos), 3)); g.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(L.col), 3));
     g.setAttribute('aR', new THREE.BufferAttribute(new Float32Array(L.r), 1)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(L.b), 1)); g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(L.k), 1));
+    g.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(L.t), 1));
     const mat = new THREE.ShaderMaterial({ uniforms: galU, vertexShader: GAL_VS, fragmentShader: fs, transparent: true, depthWrite: false, depthTest: false, ...blending });
     const p = new THREE.Points(g, mat); p.frustumCulled = false; p.visible = false; scene.add(p); return p;
   };
   const glowPts = mk(glow, GAL_FS, { blending: THREE.AdditiveBlending }); glowPts.renderOrder = 0;
   const dustPts = mk(dust, DUST_FS, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor }); dustPts.renderOrder = 0.5;
-  return { glowPts, dustPts, n: glow.r.length + dust.r.length };
+  return { glowPts, dustPts, nMW, nGlow: glow.r.length, n: glow.r.length + dust.r.length, discs: [makeGalDisc(0), makeGalDisc(1)] };
+}
+
+// ---- sharp galaxy discs: the Milky Way's and Andromeda's discs painted once, face-on, into a texture
+// The points above give the galaxies their depth, but each is a soft cloud 50–250 pc across, so from outside the disc
+// they blur into haze. From well outside a disc (more than ~1.5 kpc away and not edge-on) a flat texture with 17 pc
+// detail takes over. It uses the same arms and the same amounts of light and dust as the points, worked out from
+// how many points of each kind fall on each square parsec (each point adds aB·0.94·aR² of light per pixel).
+const GAL_BAKE_FS = `
+uniform float uStyle, uRT, uZOld, uEmax, uTmax; varying vec2 vUv;
+const float PI = 3.14159265, TANP = 0.21255656, SINP = 0.20791169, ARMR = 6900.0;
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+vec2 g2(vec2 p){ float a = 6.2831853 * h21(p); return vec2(cos(a), sin(a)); }
+float gn(vec2 x){ vec2 i = floor(x), f = fract(x), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);   // gradient noise: no square cells
+  return 0.5 + 0.75 * mix(mix(dot(g2(i), f), dot(g2(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0)), u.x), mix(dot(g2(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0)), dot(g2(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0)), u.x), u.y); }
+float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 6; i++){ s += a * gn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 17.0; a *= 0.5; } return s / 0.984; }
+float wob(float R, float j){ return 0.2 * sin(R / 2300.0 + j * 1.7) + 0.09 * sin(R / 870.0 + j * 0.6); }
+float armS(vec2 p){ float R = max(length(p), 1.0), phi = atan(p.y, p.x), best = 1e9;
+  for (int j = 0; j < 4; j++){ float fj = float(j), a = mod(phi - (PI + log(R / ARMR) / TANP + fj * PI * 0.5 + wob(R, fj)) + PI, 2.0 * PI);
+    float sj = -(a - PI) * R * SINP; if (abs(sj) < abs(best)) best = sj; }
+  return best; }
+float gp(float x, float s){ return exp(-0.5 * x * x / (s * s)) / (2.5066283 * s); }
+float lin(float R, float Rmin, float N){ return N * 0.25 * exp(-max(R - Rmin, 0.0) / 3500.0) / 3500.0 * SINP * smoothstep(Rmin - 500.0, Rmin + 900.0, R) * (1.0 - smoothstep(15500.0, 17000.0, R)); }   // points per pc of arm
+void main(){
+  vec2 p = (vUv * 2.0 - 1.0) * uRT; float R = length(p);
+  vec3 E = vec3(0.0); float tau = 0.0;
+  float grain = 0.9 + 0.2 * vn(p / 19.0), clump = (0.5 + fbm(p / 700.0)) * (0.6 + 0.8 * fbm(p / 140.0 + 11.0));   // star clouds within clouds
+  if (uStyle < 0.5) {                                                   // the Milky Way
+    float s = armS(p);
+    {                                                                   // old disc, a little denser along the arms
+      float sOld = 50000.0 / uZOld * exp(-R / 2600.0) * (0.45 + 0.55 * exp(-pow(s / 750.0, 2.0))) * smoothstep(800.0, 1700.0, R) * (1.0 - smoothstep(15500.0, 17000.0, R));
+      E += sOld * 0.05 * 0.9395 * 28900.0 * vec3(1.0, 0.88, 0.72) * clump * grain;
+    }
+    float sY = lin(R, 3000.0, 22000.0) * gp(s, 260.0 + 0.025 * R);       // young blue stars, in clumps
+    float yc = fbm(p / 260.0 + 3.0), cl = smoothstep(0.56, 0.74, fbm(p / 45.0 + 21.0));   // star clouds, and small bright clusters in them
+    E += sY * 0.18 * 0.9395 * 1.0e4 * vec3(0.70, 0.82, 1.0) * pow(yc, 3.0) / 0.16 * (0.45 + 0.6 * fbm(p / 60.0) + 2.5 * cl) * grain;
+    float sH = lin(R, 3200.0, 2200.0) * gp(s, 140.0 + 0.025 * R);        // pink star-forming knots
+    E += sH * 0.6 * 0.9395 * 2025.0 * vec3(1.0, 0.42, 0.6) * smoothstep(0.58, 0.72, fbm(p / 90.0 + 9.0)) * 9.0;
+    float sD = lin(R, 2500.0, 16000.0) * gp(s + 260.0, 190.0 + 0.025 * R);   // dust lanes on the inner side of the arms, in filaments
+    float f1 = fbm(p / 230.0 + 5.0), f2 = 1.0 - abs(2.0 * fbm(p / 70.0 + 8.0) - 1.0);   // patchy lanes with thin dark threads
+    float fil = (0.1 + 0.9 * f1 * f1 / 0.27) * (0.4 + 0.6 * f2 * f2 / 0.55);
+    tau += sD * 3.14159 * 16900.0 * 0.367 * 0.1033 * fil;
+    float Rr = length(vec2(p.x, p.y / 0.45));                           // the dusty inner ring around the bar
+    tau += 3000.0 / 1800.0 / (6.2831853 * max(Rr, 400.0)) / 0.45 * 3.14159 * 12100.0 * 0.367 * 0.12 * fil * 0.3 * smoothstep(500.0, 1300.0, Rr) * (1.0 - smoothstep(1600.0, 2300.0, Rr));
+  } else {                                                              // Andromeda: its ring of young stars 10 kpc out, dust lanes in broken rings
+    float ring = exp(-pow((R - 10500.0) / 2200.0, 2.0));
+    float sD = 7000.0 / uZOld * exp(-R / 5000.0) * (0.35 + 0.65 * ring) * step(R, 26000.0);
+    float spir = 0.5 + 0.5 * cos(2.0 * (atan(p.y, p.x) - log(max(R, 1.0) / 9000.0) / 0.12));   // two tightly wound arms
+    vec3 col = mix(vec3(1.0, 0.88, 0.72), vec3(0.75, 0.84, 1.0), smoothstep(0.35, 0.65, ring));
+    E += sD * 0.09 * 0.9395 * 48400.0 * col * clump * grain * (0.7 + 0.6 * spir * ring);
+    E += sD * 0.09 * 0.9395 * 48400.0 * vec3(1.0, 0.5, 0.65) * ring * smoothstep(0.62, 0.8, fbm(p / 160.0 + 2.0)) * 3.0;
+    float lanes = exp(-pow((R - 9300.0) / 450.0, 2.0)) + 0.8 * exp(-pow((R - 11800.0) / 550.0, 2.0)) + 0.6 * exp(-pow((R - 5200.0) / 350.0, 2.0));
+    tau += 1.1 * lanes * (0.35 + 0.65 * spir) * (0.2 + 1.6 * fbm(p / 260.0 + 4.0));
+  }
+  gl_FragColor = vec4(sqrt(clamp(E / uEmax, 0.0, 1.0)), sqrt(clamp(tau / uTmax, 0.0, 1.0)));
+}`;
+const GAL_DISC_VS = `uniform vec3 uShipHi, uShipLo, uCenter; uniform mat3 uRot; varying vec3 vW;
+void main(){ vec3 rel = (position - uShipHi) - uShipLo; vW = uCenter + uRot * normalize(rel) * 530.0; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`;
+const GAL_DISC_FS = `uniform sampler2D uTex; uniform mat3 uRotT; uniform vec3 uCenter, uCS, uEx, uEy, uN; uniform float uRT, uEmax, uTmax, uGain, uFade, uPass; varying vec3 vW;
+void main(){
+  vec3 dir = uRotT * normalize(vW - uCenter);                          // this pixel's own line of sight, in the star map's frame
+  float dn = dot(dir, uN), t = dot(uCS, uN) / dn;                       // where it meets the disc
+  if (abs(dn) < 1e-5 || t <= 0.0) discard;
+  vec3 pc = dir * t - uCS; vec2 q = vec2(dot(pc, uEx), dot(pc, uEy)) / uRT;
+  if (dot(q, q) > 1.0) discard;
+  vec4 tx = texture2D(uTex, q * 0.5 + 0.5);
+  float ca = abs(dn), w = smoothstep(0.10, 0.28, ca) * smoothstep(900.0, 2200.0, t), path = 1.0 / max(ca, 0.35);   // a thin disc: more light and dust seen slantwise
+  vec3 T = exp(-tx.a * tx.a * uTmax * path * vec3(0.58, 0.67, 0.74));   // dust reddens what is behind it
+  if (uPass < 0.5) gl_FragColor = vec4(mix(vec3(1.0), T, w), 1.0);
+  else { vec3 e = tx.rgb * tx.rgb * uEmax * path * sqrt(T) * uGain * uFade;
+    gl_FragColor = vec4(0.75 * (1.0 - exp(-e / 0.75)) * w, 1.0); }                   // a soft shoulder: bright parts keep their detail
+}`;
+function galNorm(style) {                         // the integral of each unnormalised density, so the texture holds the same light as the points
+  if (style === 1) { let z = 0; for (let R = 25; R < 26000; R += 50) z += Math.exp(-R / 5000) * (0.35 + 0.65 * Math.exp(-(((R - 10500) / 2200) ** 2))) * 2 * Math.PI * R * 50; return z; }
+  let z = 0; const h = 120;
+  for (let x = -17000 + h / 2; x < 17000; x += h) for (let y = -17000 + h / 2; y < 17000; y += h) {
+    const R = Math.hypot(x, y); if (R < 1200 || R > 17000) continue;
+    z += Math.exp(-R / 2600) * (0.45 + 0.55 * Math.exp(-((armS(x, y) / 750) ** 2))) * h * h;
+  }
+  return z;
+}
+const GAL_EMAX = 2.5, GAL_TMAX = 8;
+function makeGalDisc(style) {
+  const RT = style ? 26000 : 17500, size = style ? 1024 : 2048;
+  const rt = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+  rt.texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());   // stays sharp seen slantwise
+  const bu = { uStyle: { value: style }, uRT: { value: RT }, uZOld: { value: galNorm(style) }, uEmax: { value: GAL_EMAX }, uTmax: { value: GAL_TMAX } };
+  const bs = new THREE.Scene(), bc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  bs.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: bu, fragmentShader: GAL_BAKE_FS, blending: THREE.NoBlending,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }' })));
+  const prev = renderer.getRenderTarget(), xrOn = renderer.xr.enabled; renderer.xr.enabled = false;
+  renderer.setRenderTarget(rt); renderer.render(bs, bc); renderer.setRenderTarget(prev); renderer.xr.enabled = xrOn;
+  const fr = style ? { C: M31.C, ex: M31.m, ey: M31.q, n: M31.nrm } : { C: GAL_CENTRE, ex: GAL_EX, ey: GAL_EY, n: GAL_NORTH };
+  const NR = 64, NS = 192, pos = new Float32Array((NR + 1) * NS * 3), idx = [];      // a polar grid; each pixel finds its own point on the disc
+  for (let i = 0; i <= NR; i++) for (let j = 0; j < NS; j++) {
+    const R = RT * 1.01 * i / NR, a = 2 * Math.PI * j / NS, x = R * Math.cos(a), y = R * Math.sin(a), o = (i * NS + j) * 3;
+    for (let k = 0; k < 3; k++) pos[o + k] = fr.C[k] + fr.ex[k] * x + fr.ey[k] * y;
+    if (i < NR) { const a0 = i * NS + j, a1 = i * NS + (j + 1) % NS, b0 = a0 + NS, b1 = a1 + NS; idx.push(a0, b0, a1, a1, b0, b1); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx);
+  const du = { uTex: { value: rt.texture }, uRotT: { value: new THREE.Matrix3() }, uCenter: starU.uCenter, uShipHi: travelU.uShipHi, uShipLo: travelU.uShipLo, uRot: travelU.uRot,
+    uCS: { value: new THREE.Vector3() }, uEx: { value: new THREE.Vector3(...fr.ex) }, uEy: { value: new THREE.Vector3(...fr.ey) }, uN: { value: new THREE.Vector3(...fr.n) },
+    uRT: { value: RT }, uEmax: { value: GAL_EMAX }, uTmax: { value: GAL_TMAX }, uGain: galU.uGain, uFade: style ? galU.uFadeExt : galU.uFadeMW, uPass: { value: 0 } };
+  const mk = (pass, blend, order) => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...du, uPass: { value: pass } }, vertexShader: GAL_DISC_VS, fragmentShader: GAL_DISC_FS,
+    side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false, ...blend })); m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m); return m; };
+  const dustM = mk(0, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor }, 0.6);
+  const lightM = mk(1, { blending: THREE.AdditiveBlending }, 0.7);
+  return { style, fr, RT, rt, dustM, lightM, du };
+}
+function updateGalDiscs() {                        // each frame in travel: where the discs are, and whether to show them at all
+  const G = TR.gal; if (!G || !G.discs) return;
+  const ship = TR.ship, Rt = travelU.uRot.value;
+  G.discs.forEach((D, k) => {
+    const cs = [0, 1, 2].map(j => D.fr.C[j] - ship[j]), h = Math.abs(cs[0] * D.fr.n[0] + cs[1] * D.fr.n[1] + cs[2] * D.fr.n[2]);
+    const fade = k ? galU.uFadeExt.value : galU.uFadeMW.value, on = TR.on && h > 500 && fade > 0.002 && !window.__discOff;   // from inside the disc, the points alone
+    D.dustM.visible = D.lightM.visible = on; (k ? galU.uOn2 : galU.uOn1).value = on ? 1 : 0;
+    if (!on) return;
+    for (const m of [D.dustM, D.lightM]) { m.material.uniforms.uCS.value.set(cs[0], cs[1], cs[2]); m.material.uniforms.uRotT.value.copy(Rt).transpose(); }
+  });
 }
 const galU = { uShipHi: travelU.uShipHi, uShipLo: travelU.uShipLo, uRot: travelU.uRot, uCenter: starU.uCenter, uViewH: starU.uViewH,
-  uGain: { value: 1 }, uFadeMW: { value: 0 }, uFadeExt: { value: 1 } };
+  uGain: { value: 1 }, uFadeMW: { value: 0 }, uFadeExt: { value: 1 },
+  uN1: { value: new THREE.Vector3(...GAL_NORTH) }, uN2: { value: new THREE.Vector3(...M31.nrm) }, uOn1: { value: 0 }, uOn2: { value: 0 } };
 // places you can fly to that aren't stars: the galactic centre, the Magellanic Clouds, Andromeda, and a view from above
 const GAL_TARGETS = [
   { name: 'Galactic centre  银河系中心', sub: 'Sagittarius A*, the Milky Way’s black hole · 26,700 ly from the Sun', pos: GAL_CENTRE.map(x => x), gal: { stop: 900 } },
@@ -2222,7 +2516,7 @@ async function setTravel(on) {
   TR.on = on; $('bTravel').setAttribute('aria-pressed', on); trPanel.visible = warp.visible = false;
   for (const o of [starPts, planets, moon, sun, corona, air, markers]) o.visible = !on;
   if (!on) moon.visible = sun.visible = corona.visible = !!Astro;
-  TR.pts.visible = on; if (TR.gal) TR.gal.glowPts.visible = TR.gal.dustPts.visible = on;
+  TR.pts.visible = on; if (TR.gal) { TR.gal.glowPts.visible = TR.gal.dustPts.visible = on; if (!on) for (const D of TR.gal.discs) D.dustM.visible = D.lightM.visible = false; }
   sunPool.forEach(p => { p.mesh.visible = p.glow.visible = false; });
   for (const b of SS.bodies) { b.grp.visible = b.glow.visible = false; }
   target = null;
@@ -2259,9 +2553,10 @@ function goHome() {
   if (TR.atHome) { TR.atHome = false; TR.auto = { name: 'home', home: true, t: 0, stop: 1e-13, dest: TR.home.slice() }; flash('Landing where you started'); return; }
   const et = TR.targets.find(t => t.b && t.b.name === 'Earth'); if (et) flyTo(et);
 }
+const starAt = k => k < TR.nAct ? k : TR.n0 + k - TR.nAct;   // the active catalogue stars, then the galaxy's stars
 function fullSweep() {
   const [sx, sy, sz] = TR.ship, P = TR.P, G = S.gain * TR.expo;
-  for (let i = 0; i < TR.nAct; i++) { const dx = P[i * 3] - sx, dy = P[i * 3 + 1] - sy, dz = P[i * 3 + 2] - sz; if (dx * dx + dy * dy + dz * dz < TR.dmax2[i] * G) TR.cand.add(i); }
+  for (let k = 0, K = TR.nAct + TR.nT; k < K; k++) { const i = starAt(k), dx = P[i * 3] - sx, dy = P[i * 3 + 1] - sy, dz = P[i * 3 + 2] - sz; if (dx * dx + dy * dy + dz * dz < TR.dmax2[i] * G) TR.cand.add(i); }
 }
 
 const tmpAim = new THREE.Vector3(), tmpM3 = new THREE.Matrix4();
@@ -2272,18 +2567,28 @@ function travelStep(dt, now, c) {
     const a = TR.auto; a.t += dt;
     const rem = [a.dest[0] - TR.ship[0], a.dest[1] - TR.ship[1], a.dest[2] - TR.ship[2]], d = Math.hypot(...rem);
     if (!a.rate) a.rate = THREE.MathUtils.clamp(Math.log(Math.max(d, 1e-15) / (a.home ? 0.25 * KM_PC : a.stop * 0.004 + 1e-15)) / 12, 0.95, 2.4);
+    TR.moveDir = d > 0 ? rem.map(x => x / d) : null;
     const k = Math.min(1, (Math.min(1, a.t / 1.6) ** 2) * (1 - Math.exp(-dt * a.rate)));   // ease in, then shrink the gap at a steady rate: ~12 s a trip
     for (let j = 0; j < 3; j++) { TR.ship[j] += rem[j] * k; TR.vel[j] = rem[j] * k / Math.max(dt, 1e-4); }
     if (d < (a.home ? 0.25 * KM_PC : a.stop * 0.004 + 1e-15)) { TR.auto = null; TR.vel = [0, 0, 0]; if (a.home) { setTravel(false); return; }
       if (a.earth) { TR.atHome = true; flash('Home · press Y again to land', 4); } else flash('Arrived · ' + a.name.split('  ')[0], 2.5); }
   } else {
     fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
-    const aw = TR.aimW || fwd, dir = toLocal(aw), vmax = Math.min(TR.cruise, 1.5 * TR.hMin), goal = dir.map(v => v * TR.push * vmax);
+    const aw = TR.aimW || fwd, dir = toLocal(aw); TR.moveDir = dir;
+    const vmax = Math.min(TR.cruise, 1.5 * TR.hCap), goal = dir.map(v => v * TR.push * vmax);
     const kk = 1 - Math.exp(-dt / 0.45);
     for (let j = 0; j < 3; j++) { TR.vel[j] += (goal[j] - TR.vel[j]) * kk; TR.ship[j] += TR.vel[j] * dt; }
     if (TR.push) TR.atHome = false;
   }
-  let hMin = 1e9;
+  let hMin = 1e9, hCap = 1e9, capName = '';
+  // the speed limit only counts what lies ahead: something you'd hit counts in full, something you'd pass well clear of
+  // counts far less, and anything behind you not at all
+  const capH = (rel, d, h, R) => {
+    const u = TR.moveDir; if (!u) return h;
+    const c = (rel[0] * u[0] + rel[1] * u[1] + rel[2] * u[2]) / d, th = Math.acos(Math.max(-1, Math.min(1, c))) - Math.asin(Math.min(1, R / d));
+    if (th > Math.PI / 2) return Infinity;
+    const q = 1 - Math.max(0, th) / (Math.PI / 2); return h / Math.max(q * q, 0.004);
+  };
   // --- solar system bodies: keep out of them, then lay them out in depth layers so nearer ones always cover farther ones
   const vis = [];
   for (const b of SS.bodies) {
@@ -2292,18 +2597,19 @@ function travelStep(dt, now, c) {
     const floor = rs + 0.8 * KM_PC;
     if (d < floor) { for (let j = 0; j < 3; j++) TR.ship[j] = b.pos[j] - rel[j] / d * floor; rel = rel.map(x => x / d * floor); d = floor; TR.vel = [0, 0, 0]; }
     b.d = d; b.rs = rs; b.h = Math.max(d - rs, 1e-3 * KM_PC); hMin = Math.min(hMin, b.h); b.rel = rel;
+    const hc = capH(rel, d, b.h, rs); if (hc < hCap) { hCap = hc; capName = b.name; }
     vis.push(b);
   }
   // --- stars bright enough to need a glow and a disc: a slow sweep keeps a short candidate list
-  const G = S.gain * TR.expo, [sx, sy, sz] = TR.ship, P = TR.P, n = TR.nAct, step = Math.ceil(n / 20);
+  const G = S.gain * TR.expo, [sx, sy, sz] = TR.ship, P = TR.P, nK = TR.nAct + TR.nT, step = Math.ceil(nK / 20);
   for (let k = 0; k < step; k++) {
-    const i = TR.sweep; TR.sweep = (TR.sweep + 1) % n;
+    const i = starAt(TR.sweep); TR.sweep = (TR.sweep + 1) % nK;
     const dx = P[i * 3] - sx, dy = P[i * 3 + 1] - sy, dz = P[i * 3 + 2] - sz; if (dx * dx + dy * dy + dz * dz < TR.dmax2[i] * G) TR.cand.add(i);
   }
   const br = [], lg = 2.5 * Math.log10(G);
   for (const i of TR.cand) {
     const dx = P[i * 3] - sx, dy = P[i * 3 + 1] - sy, dz = P[i * 3 + 2] - sz, d2 = dx * dx + dy * dy + dz * dz;
-    if (i >= n || d2 > TR.dmax2[i] * G * 1.6) { TR.cand.delete(i); continue; }
+    if ((i >= TR.nAct && i < TR.n0) || d2 > TR.dmax2[i] * G * 1.6) { TR.cand.delete(i); continue; }
     const d = Math.sqrt(d2) || 1e-15, m = TR.abs[i] + 5 * Math.log10(d / 10);
     if (m - lg < MH + 1) br.push([m - lg, i, d, m]);
   }
@@ -2321,6 +2627,7 @@ function travelStep(dt, now, c) {
     if (b.sun) SS.sunD = b.D;
   }
   if (!sunE) SS.sunD = GLOW_D;
+  updateStarIndex(false);
   // --- precision split for the GPU
   for (let j = 0; j < 3; j++) { const hi = Math.fround(TR.ship[j]); travelU.uShipHi.value.setComponent(j, hi); travelU.uShipLo.value.setComponent(j, TR.ship[j] - hi); }
   travelU.uRot.value.set(R[0], R[1], R[2], R[3], R[4], R[5], R[6], R[7], R[8]);
@@ -2335,6 +2642,8 @@ function travelStep(dt, now, c) {
       d = Rv * 1.05; TR.vel = [0, 0, 0];
     }
     hMin = Math.min(hMin, d - Rv); mBright = Math.min(mBright, m);
+    const hc = capH([P[i * 3] - TR.ship[0], P[i * 3 + 1] - TR.ship[1], P[i * 3 + 2] - TR.ship[2]], d, Math.max(d - Rv, 1e-3 * KM_PC), Rv);
+    if (hc < hCap) { hCap = hc; capName = i === 0 ? 'the Sun' : (TR.nameOf && TR.nameOf.get(i)) || 'a star'; }
     const w = toWorld([(P[i * 3] - TR.ship[0]) / d, (P[i * 3 + 1] - TR.ship[1]) / d, (P[i * 3 + 2] - TR.ship[2]) / d]);
     const ang = Math.asin(Math.min(0.999, Rv / d)), D = i === 0 ? SS.sunD : GLOW_D, r = D * Rv / d;
     const col = bvColor(TR.ci[i]), discPx = ang / D2R * TR.ppd;
@@ -2369,13 +2678,18 @@ function travelStep(dt, now, c) {
     const fade = 1 - THREE.MathUtils.smoothstep(discPx, 1.2, 4.0), mP = bodyMag(b, b.d);
     if (fade > 0.003) placeGlow(b.glow, c, w, b.D - b.R * b.k * 1.03, mP - lg, b.mcol, 0, fade); else b.glow.visible = false;
   }
-  TR.hMin = hMin; TR.mBright = mBright; TR.brightCi = br[0] ? TR.ci[br[0][1]] : 0.6;
+  TR.hMin = hMin; TR.hCap = hCap; TR.capName = capName; TR.mBright = mBright; TR.brightCi = br[0] ? TR.ci[br[0][1]] : 0.6;
   // --- eyes adapt to a nearby sun: the star field dims next to a bright star
   const goal = mBright < -6 ? Math.max(0.22, 10 ** (0.1 * (mBright + 6))) : 1;
   TR.expo += (goal - TR.expo) * (1 - Math.exp(-dt / 0.8));
   travelU.uGain.value = G;
   // the Milky Way model takes over from the painted sky once you are far enough out to see it from outside
   TR.dSun = Math.hypot(...TR.ship); galU.uGain.value = G; galU.uFadeMW.value = THREE.MathUtils.smoothstep(TR.dSun, 350, 2500);
+  if (TR.gal) {                                    // near home the Milky Way model is faded out: skip its 100,000 clouds entirely
+    const mw = galU.uFadeMW.value > 0.002, g = TR.gal;
+    g.glowPts.geometry.setDrawRange(mw ? 0 : g.nMW, mw ? g.nGlow : g.nGlow - g.nMW); g.dustPts.visible = TR.on && mw;
+    updateGalDiscs();
+  }
   // --- named targets follow parallax; constellation figures distort in 3D
   for (const t of TR.targets) {
     const p = t.pos, dx = p[0] - TR.ship[0], dy = p[1] - TR.ship[1], dz = p[2] - TR.ship[2], d = Math.hypot(dx, dy, dz) || 1e-15;
@@ -2424,11 +2738,11 @@ const travelLines = () => {
   let l2;
   if (TR.auto) { const rem = Math.hypot(TR.auto.dest[0] - TR.ship[0], TR.auto.dest[1] - TR.ship[1], TR.auto.dest[2] - TR.ship[2]) * PC_LY;
     l2 = 'Autopilot → ' + TR.auto.name + ' · ' + fmtLy(rem) + ' to go · ' + fmtSpeed(v); }
-  else { const lim = 1.5 * TR.hMin < TR.cruise; l2 = (v > 1e-16 ? 'Speed ' + fmtSpeed(v) + ' · ' : '') + (lim ? 'slowed near it: ' + fmtSpeed(1.5 * TR.hMin) + ' max' : 'cruise ' + fmtSpeed(TR.cruise)); }
+  else { const lim = 1.5 * TR.hCap < TR.cruise; l2 = (v > 1e-16 ? 'Speed ' + fmtSpeed(v) + ' · ' : '') + (lim ? 'slowed for ' + TR.capName + ' ahead: ' + fmtSpeed(1.5 * TR.hCap) + ' max' : 'cruise ' + fmtSpeed(TR.cruise)); }
   return [l1, l2];
 };
 const TRAVEL_HELP = ['Right trigger: fly where you point · left trigger: back', 'Right stick ↕ brightness · ↔ cruise speed (slows near anything)',
-  'X: autopilot to what you look at · Y: home (again at Earth: land) · B: big stars', 'Left stick: turn the view (click to level) · Grip: 3D lines · R-click: warp · hold Y: leave', 'Hold A: settings menu (galactic centre, Andromeda, above the Milky Way)'];
+  'X: autopilot to what you look at · Y: home (again at Earth: land) · B: big stars', 'Left stick: turn the view (click to level) · Grip: 3D lines · R-click: warp · hold Y: leave', 'Hold A: settings (destinations, time, place, headset: refresh rate, foveation, stars)'];
 
 const WARP_N = 650, warpP = new Float32Array(WARP_N * 3).map(() => Math.random() * 2 - 1);
 const warpGeo = new THREE.BufferGeometry(); warpGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(WARP_N * 6), 3));
@@ -2491,7 +2805,7 @@ $('sRate').onchange = e => { SAIL.rate = +e.target.value; };
 $('sMotion').onchange = e => { SAIL.motion = e.target.value; try { localStorage.setItem('vrsky-sail-motion', SAIL.motion); } catch (er) {} if (SAIL.motion === 'steady') resetRide(); };
 $('sNew').onclick = () => { newVoyage(); saveVoyage(); toast('A new voyage: 8 September 1492, off El Hierro, at dusk.', 5); };
 $('sLeave').onclick = () => setSail(false);
-window.__hudPNG = () => hudC.toDataURL('image/png'); window.__toWorldDir = v => toWorld(v); window.__setFov = f => setFov(f); window.__GAL_ABOVE = GAL_ABOVE; window.__flash = (t) => flash(t); window.__menu = { open: o => openMenu(o), draw: () => { drawMenu(true); return menuC.toDataURL('image/png'); }, rects: () => MENU.rects.length, isOpen: () => MENU.open, labels: () => MENU.rects.map((r, i) => i), btnWorld: i => { const r = MENU.rects[i]; if (!r) return null; const v = new THREE.Vector3(((r.x + r.w / 2) / 1024 - 0.5) * MENU_W, (0.5 - (r.y + r.h / 2) / 980) * MENU_H, 0); menuM.localToWorld(v); return v.toArray(); } }; window.__state = () => ({ tr: TR.on, atHome: !!TR.atHome, auto: TR.auto && TR.auto.name, menu: MENU.open, hud: hud.visible, flash: flashM.visible, tel: tel.on, offset: S.offset, lines: S.lines, sound: S.sound, yaw: S.yaw, skyMoon: SKY.moon, anim: ANIM.active, playing: ANIM.playing }); window.__bench = n => { const gl = renderer.getContext(), px = new Uint8Array(4); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t0) / n; }; window.__altaz = (ra, dec) => { const w = toWorld(radecVec(ra, dec)); return [Math.asin(w[1]) / D2R, Math.atan2(w[0], -w[2]) / D2R]; }; window.__sky = () => ({ SKY: { ...SKY }, faint: { ...faintNow }, K: SKY_K, gain: S.gain, adapt: adaptF }); window.__SAIL = SAIL; window.__setSail = setSail; window.__drawChart = drawChart; window.__chartPNG = () => { drawChart(); return chartC.toDataURL('image/png'); }; window.__dbg = () => ({ ocean: ocean.visible, prog: renderer.info.programs.length, calls: renderer.info.render.calls, oceanPos: ocean.position.toArray(), cam: camera.position.toArray(), far: camera.far, sky: oceanU.uHor.value.toArray() }); window.__lookYP = (y, p) => { look.yaw = y; look.pitch = p; }; window.__sailLines = () => sailLines();
+window.__SV = SV; window.__menuTab = t => { MENU.tab = t; }; window.__galTex = (k, x0, y0, w) => { const D = TR.gal.discs[k], px = new Uint8Array(w * w * 4); renderer.readRenderTargetPixels(D.rt, x0, y0, w, w, px); const c = document.createElement('canvas'); c.width = c.height = w; const id = c.getContext('2d').createImageData(w, w); for (let i = 0; i < w * w; i++) { for (let j = 0; j < 3; j++) id.data[i * 4 + j] = px[i * 4 + j]; id.data[i * 4 + 3] = 255; } c.getContext('2d').putImageData(id, 0, 0); return c.toDataURL('image/png'); }; window.__GALF = { ex: GAL_EX, ey: GAL_EY, n: GAL_NORTH }; window.__hudPNG = () => hudC.toDataURL('image/png'); window.__toWorldDir = v => toWorld(v); window.__setFov = f => setFov(f); window.__GAL_ABOVE = GAL_ABOVE; window.__flash = (t) => flash(t); window.__menu = { open: o => openMenu(o), draw: () => { drawMenu(true); return menuC.toDataURL('image/png'); }, rects: () => MENU.rects.length, isOpen: () => MENU.open, labels: () => MENU.rects.map((r, i) => i), btnWorld: i => { const r = MENU.rects[i]; if (!r) return null; const v = new THREE.Vector3(((r.x + r.w / 2) / 1024 - 0.5) * MENU_W, (0.5 - (r.y + r.h / 2) / 980) * MENU_H, 0); menuM.localToWorld(v); return v.toArray(); } }; window.__state = () => ({ tr: TR.on, atHome: !!TR.atHome, auto: TR.auto && TR.auto.name, menu: MENU.open, hud: hud.visible, flash: flashM.visible, tel: tel.on, offset: S.offset, lines: S.lines, sound: S.sound, yaw: S.yaw, skyMoon: SKY.moon, anim: ANIM.active, playing: ANIM.playing }); window.__bench = n => { const gl = renderer.getContext(), px = new Uint8Array(4); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t0) / n; }; window.__altaz = (ra, dec) => { const w = toWorld(radecVec(ra, dec)); return [Math.asin(w[1]) / D2R, Math.atan2(w[0], -w[2]) / D2R]; }; window.__sky = () => ({ SKY: { ...SKY }, faint: { ...faintNow }, K: SKY_K, gain: S.gain, adapt: adaptF }); window.__SAIL = SAIL; window.__setSail = setSail; window.__drawChart = drawChart; window.__chartPNG = () => { drawChart(); return chartC.toDataURL('image/png'); }; window.__dbg = () => ({ ocean: ocean.visible, prog: renderer.info.programs.length, calls: renderer.info.render.calls, oceanPos: ocean.position.toArray(), cam: camera.position.toArray(), far: camera.far, sky: oceanU.uHor.value.toArray() }); window.__lookYP = (y, p) => { look.yaw = y; look.pitch = p; }; window.__sailLines = () => sailLines();
 $('tWarp').onclick = () => { TR.warp = !TR.warp; $('tWarp').setAttribute('aria-pressed', TR.warp); };
 window.__camFwd = () => { const v = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); return [v.x, v.y, v.z]; }; window.__lines = () => travelLines(); window.S = S;
 window.__TR = TR; window.__flyTo = name => { const t = TR.targets.find(t => t.name.split('  ')[0] === name); if (t) { target = t; flyTo(t); } return !!t; };
