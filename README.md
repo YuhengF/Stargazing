@@ -9,6 +9,7 @@ A night sky you can stand inside with a **Meta Quest 2** (or drag around in any 
 What it does, in brief:
 
 - **The real sky** for your place and time: 871,000 stars, the Milky Way, the planets, the Sun and the Moon, with names in English and Chinese.
+- **Realistic sky light:** moonlight, twilight, daylight and light pollution hide faint stars as they really do, using published models of sky brightness and human vision. Knobs let you turn moonlight and sunlight down.
 - **Your eyes adapt** to the dark over a few minutes, the way they do outdoors, so fainter stars fade in.
 - **A telescope** that zooms in on any part of the sky.
 - **A 3D Moon** built from NASA's lunar maps, with its real phase, libration and eclipses.
@@ -30,12 +31,13 @@ All the screenshots below come from the desktop view of the page. In the headset
 5. [Interstellar travel](#interstellar-travel)
 6. [The solar system](#the-solar-system)
 7. [Sailing with Columbus, 1492](#sailing-with-columbus-1492)
-8. [Sound](#sound)
-9. [VR settings](#vr-settings)
-10. [Controls](#controls)
-11. [Files in this repo](#files-in-this-repo)
-12. [How it works](#how-it-works)
-13. [Data and credits](#data-and-credits)
+8. [Sky light and the faintest stars](#sky-light-and-the-faintest-stars)
+9. [Sound](#sound)
+10. [VR settings](#vr-settings)
+11. [Controls](#controls)
+12. [Files in this repo](#files-in-this-repo)
+13. [How it works](#how-it-works)
+14. [Data and credits](#data-and-credits)
 
 ---
 
@@ -54,13 +56,13 @@ Open the same link in Chrome, Edge or Firefox. Drag to look around, scroll to zo
 
 ![The page on a computer, with the control bar along the bottom](docs/images/desktop.jpg)
 
-The bottom bar controls lines, ground, air glow, night eyes, sound, time (−1 h, now, +1 h, and time-lapse speeds), travel, sailing, zoom to the Moon, the next eclipse, brightness, your place, and the VR settings.
+The bottom bar controls lines, ground, air glow, night eyes, sound, time (−1 h, now, +1 h, and time-lapse speeds), travel, sailing, zoom to the Moon, the next eclipse, brightness, sky light, your place, and the VR settings.
 
 ---
 
 ## The night sky
 
-- **Stars:** 871,000 stars down to magnitude 11, each drawn with its true colour and brightness. Bright stars twinkle slightly.
+- **Stars:** 15,500 stars down to magnitude 7 by eye, and 871,000 down to magnitude 11 when you zoom in. Each is drawn with its true colour and brightness. Bright stars twinkle slightly.
 - **Milky Way:** a soft glowing band across the sky.
 - **Sun, Moon and planets:** placed where they really are for the chosen date, time and place, computed with Astronomy Engine.
 - **Constellations:** lines and names for all 88. Every name is in **English and Chinese** (for example 猎户座 Orion, 天狼 Sirius).
@@ -179,6 +181,40 @@ Press **Sail 1492** (key **Y**, or hold **B** in VR) to stand on the deck of the
 
 ---
 
+## Sky light and the faintest stars
+
+The page works out how bright the sky is in every direction, and from that which stars your eyes can pick out. It updates continuously as the Sun and Moon move:
+
+- **Moonlight** brightens the whole sky, most of all near the Moon. Under a full Moon only stars down to about magnitude 4 show, and the Milky Way disappears.
+- **Twilight and daylight:** stars come out one by one after sunset. Venus can just be seen in a clear daytime sky.
+- **Eclipses:** during a total lunar eclipse the sky goes dark again, and at a total solar eclipse the brightest stars and planets appear.
+- **Light pollution:** choose from a pristine sky down to a city centre. The sky takes on an orange glow, strongest near the horizon.
+- **The air itself:** stars low in the sky are dimmed (extinction), so few stars show within a few degrees of the horizon.
+- **Your eyes:** fully dark-adapted eyes see about 2.5 magnitudes fainter than eyes fresh from a lit room. The very faintest stars vanish when you look straight at them and come back when you look slightly away, as with real averted vision.
+
+**Brightness and the magnitude scale.** The brightness slider works like keener or duller eyes. The small numbers above it show which magnitude would be the faintest you could see overhead at each position, and they move as the sky changes. One step on the scale is one magnitude. The centre notch is typical eyes, and the text beside the slider gives the faintest magnitude now and what is limiting it (moonlight, twilight, light pollution, or eyes still adapting). In VR the same scale appears on the panel whenever you change brightness with the right stick.
+
+**Sky light knobs.** Open **Sky light** in the bottom bar:
+
+| Knob | What it does |
+|---|---|
+| Moonlight hides faint stars | 100% is realistic; 0% shows the sky as if the Moon gave no light |
+| Twilight and daylight hide faint stars | 100% is realistic; 0% lets you see stars in twilight and even by day |
+| Light pollution | None (21.7 mag/arcsec²), rural (Bortle 3), suburban (Bortle 5), bright suburb (Bortle 7) or city centre (Bortle 9) |
+
+In VR, hold **Y** (key **K** on a computer) to cycle between realistic, no moonlight, and no moon or sun light. **At sea with Columbus the sky is always realistic**, with no light pollution.
+
+**Where the numbers come from:**
+
+- **Sky brightness:** Brad Schaefer's model (Schaefer 1998, *Sky & Telescope* 95(5), 57). It adds up natural airglow, twilight, daylight and moonlight, and the atmosphere's extinction.
+- **Moonlight:** the moonlight term is the model of [Krisciunas & Schaefer 1991](https://doi.org/10.1086/132921), which agreed with measured sky brightness to within about 8–23%.
+- **Faintest visible star:** [Schaefer 1990](https://doi.org/10.1086/132629) gives the faintest star you can see against a given sky brightness, with rods once dark-adapted and cones otherwise. For a typical observer under a typical sky it predicts magnitude 6.05 overhead, which matches the usual rule that the naked eye reaches about 6th magnitude.
+- **Units:** [Garstang 1989](https://doi.org/10.1086/132436) converts between sky brightness in nanolamberts and magnitudes per square arcsecond.
+
+The extinction coefficient is 0.20 magnitudes per air mass on land (a good clear night) and 0.25 at sea.
+
+---
+
 ## Sound
 
 Press **Sound** (key **S**, or the left trigger in VR). Sound comes from all around you.
@@ -215,6 +251,7 @@ In VR, press **A** to show what the headset actually granted (resolution, refres
 
 ### Quest 2 controllers
 
+
 | | Night sky | Travel | Sailing |
 |---|---|---|---|
 | **Left stick** | Turn the view · click: level it · hold: night eyes | Turn the view · click: level | Turn the view · click: level |
@@ -227,7 +264,7 @@ In VR, press **A** to show what the headset actually granted (resolution, refres
 | **A** | Panel and help · **hold: travel** | Hold: leave travel | |
 | **B** | Time speed · **hold: sail** | Big stars | Clock speed · hold: leave the ship |
 | **X** | Telescope on what you look at | Autopilot to what you look at | Chart |
-| **Y** | Air glow | Home | Compass rose → true position → off |
+| **Y** | Air glow · hold: sky light presets | Home | Compass rose → true position → off |
 
 ### Keyboard and mouse
 
@@ -239,6 +276,7 @@ Drag to look and scroll to zoom in every mode.
 | **N** night eyes · **S** sound | **G** autopilot to target · **H** home | **C** chart · **Q** quadrant |
 | **M** zoom to Moon | **B** big stars · **V** warp | **R** compass rose · **P** true position |
 | **[ / ]** −1 h / +1 h · **0** now · **F** time speed | **[ / ]** slower / faster cruise | **J** skip to dusk/dawn · **F** clock speed |
+| **K** sky light presets | | |
 | **− / +** brightness | **L** 3D lines | **H** hints · **L** lines · **S** sound · **N** night eyes |
 | **T** travel · **Y** sail | **T** leave travel | **Y** leave the ship |
 
@@ -269,7 +307,8 @@ The data files are base64 text rather than binary, so any static host can serve 
 - **WebXR:** the browser's VR interface. On the Quest 2 the page asks for an immersive session and renders both eyes at the headset's refresh rate, with no app install needed.
 - **three.js** draws the scene with custom shaders. Stars are points whose size and brightness come from their magnitude. The Moon, planets, sea and ship are lit 3D meshes.
 - **Astronomy Engine** computes where the Sun, Moon and planets are, the Moon's phase and libration, and eclipses. All of it runs in the browser.
-- **Night eyes** models the two phases of dark adaptation (cones, then rods) by raising the faintest visible magnitude over time. Faint stars are boosted slightly off-centre, where rods are densest.
+- **Night eyes** blends the eye's two thresholds over time: cones at first, then rods as they dark-adapt over about 15 minutes. The faintest stars fade when you look straight at them, because the centre of the eye has no rods.
+- **Sky light** evaluates the sky-brightness model for each star's direction in the star shader, then hides the star if it is fainter than the eye can see against that patch of sky.
 - **Travel** keeps every star in GPU memory and moves you through them. Bright stars near you switch to glow sprites matched to the star's dot, so they grow smoothly as you approach instead of popping.
 - **Sailing** runs a small physics model: the wind field, ocean currents, a square-rigger's speed for each wind angle, leeway, and the 1492 compass variation. Waves are Gerstner waves computed on the GPU. Distant islands sink below the horizon with Earth's curvature (using a standard refraction allowance).
 - **Sound** uses the Web Audio API. Positional sources move with the scene, and a generated reverb gives the space some depth.
@@ -288,6 +327,7 @@ The data files are base64 text rather than binary, so any static host can serve 
 | Planet maps, Earth day, cloud and night maps | [Solar System Scope](https://www.solarsystemscope.com/textures/) (KTX2 versions of the Earth maps from MustafaAljumayli's portfolio project) | CC BY 4.0 |
 | Coastlines and islands | [Natural Earth](https://www.naturalearthdata.com) | Public domain |
 | 1492 compass variation | after Goldsmith & Richardson (1992) | Published research |
+| Sky brightness and faintest visible stars | Schaefer (1998, *Sky & Telescope* 95(5), 57); [Krisciunas & Schaefer 1991](https://doi.org/10.1086/132921); [Schaefer 1990](https://doi.org/10.1086/132629); [Garstang 1989](https://doi.org/10.1086/132436) | Published research |
 | Field cricket recording | Thatcher, Wikimedia Commons (`Field_cricket_Gryllus_pennsylvanicus.ogg`) | CC BY-SA 3.0 |
 | Field cricket recording | Baudewijn Odé, Wikimedia Commons (`Gryllus_campestris_-_sound.ogg`) | CC BY-SA 4.0 |
 | Surf recording | Luftrum, Wikimedia Commons (`Oceanwavescrushing.ogg`) | CC BY 3.0 |

@@ -43,13 +43,24 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
 </header>
 
 <style>
-#bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:center;padding:12px 16px 14px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--edge)}
+#bar{position:fixed;z-index:5;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:center;padding:12px 16px 14px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--edge)}
 .grp{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #bar button[aria-pressed=true]{background:rgba(255,196,107,.16);border-color:rgba(255,196,107,.6);color:#ffe3b5}
 #bar select{appearance:none;-webkit-appearance:none;padding:0 16px;background:rgba(255,255,255,.04)}
 #bar option{background:#0b1020}
 .bright{gap:10px;color:var(--dim);font-size:15px}
 .bright input{width:130px;accent-color:var(--acc)}
+.gwrap{position:relative;display:inline-flex;align-items:center}
+#magTicks{position:absolute;left:0;right:0;top:-13px;height:13px;pointer-events:none}
+#magTicks i{position:absolute;top:0;transform:translateX(-50%);font:600 10px/1 system-ui,sans-serif;font-style:normal;color:var(--dim);white-space:nowrap}
+#magTicks i::after{content:'';position:absolute;left:50%;top:11px;width:1px;height:5px;background:currentColor}
+#magTicks i.eye{color:var(--acc)}
+#limTxt{font-size:13px;color:var(--dim);min-width:9.5em}
+#limTxt.hot{color:var(--acc)}
+.kv{display:flex;align-items:center;gap:10px}
+.kv input{flex:1;min-height:32px;padding:0;border:0;background:none;accent-color:var(--acc)}
+.kv b{min-width:3em;text-align:right;font-weight:500;color:var(--ink)}
+#skyInfo{font-size:12.5px;line-height:1.45;color:var(--dim);margin:0}
 .pop{position:relative}
 .pop summary{display:flex;align-items:center;list-style:none}
 .pop summary::-webkit-details-marker{display:none}
@@ -87,7 +98,26 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
       <option value="3600">1 h/s</option>
     </select>
   </div>
-  <label class="grp bright">Brightness <input id="gain" type="range" min="-1.4" max="1.4" step="0.05" value="0"></label>
+  <div class="grp bright"><label for="gain">Brightness</label>
+    <span class="gwrap"><span id="magTicks" aria-hidden="true"></span><input id="gain" type="range" min="-1.4" max="1.4" step="0.05" value="0" aria-describedby="limTxt"></span>
+    <span id="limTxt" title="The faintest stars you can see overhead right now, with this brightness setting">faintest mag 6.5</span></div>
+  <details id="skyBox" class="pop">
+    <summary>Sky light</summary>
+    <form id="skyForm">
+      <label>Moonlight hides faint stars <span class="kv"><input id="kMoon" type="range" min="0" max="100" step="5" value="100"><b id="kMoonV">100%</b></span></label>
+      <label>Twilight and daylight hide faint stars <span class="kv"><input id="kSun" type="range" min="0" max="100" step="5" value="100"><b id="kSunV">100%</b></span></label>
+      <label>Light pollution
+        <select id="kLP">
+          <option value="none">None · pristine (21.7 mag/arcsec²)</option>
+          <option value="rural">Rural · Bortle 3 (21.3)</option>
+          <option value="suburban">Suburban · Bortle 5 (20.3)</option>
+          <option value="urban">Bright suburb · Bortle 7 (18.8)</option>
+          <option value="city">City centre · Bortle 9 (17.8)</option>
+        </select>
+      </label>
+      <p id="skyInfo">100% is realistic. The sky's brightness follows Schaefer's model (1998), with moonlight from Krisciunas &amp; Schaefer (1991); the faintest star you can see against it follows Schaefer (1990). The brightness slider works like keener or duller eyes: each step on its scale is one magnitude. At sea with Columbus the sky is always realistic. In VR, hold Y to switch between realistic, no moonlight, and no moon or sun light.</p>
+    </form>
+  </details>
   <details id="placeBox" class="pop">
     <summary>Place</summary>
     <form id="placeForm">
@@ -163,7 +193,7 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
   <p id="sHint">Steer with A/D. Columbus ordered due west; keep Polaris on your right hand at the same height and you hold your latitude. Q measures the star in the middle of your view.</p>
 </div>
 <div id="chartBox"><canvas id="chartCv" width="1024" height="640"></canvas></div>
-<p id="credit">Drag to look · scroll to zoom<br>Stars: Hipparcos/Tycho via d3-celestial · planets: Astronomy Engine · Moon: NASA SVS CGI Moon Kit (LRO) · faint &amp; 3D stars: AT-HYG v3.2, Gaia DR3 distances (CC BY-SA 4.0) · planet and Earth cloud/night maps: Solar System Scope (CC BY 4.0) · coasts: Natural Earth · 1492 compass variation after Goldsmith &amp; Richardson (1992) · <span id="sndCredit">sounds are synthesized</span></p>
+<p id="credit">Drag to look · scroll to zoom<br>Stars: Hipparcos/Tycho via d3-celestial · planets: Astronomy Engine · Moon: NASA SVS CGI Moon Kit (LRO) · faint &amp; 3D stars: AT-HYG v3.2, Gaia DR3 distances (CC BY-SA 4.0) · planet and Earth cloud/night maps: Solar System Scope (CC BY 4.0) · coasts: Natural Earth · 1492 compass variation after Goldsmith &amp; Richardson (1992) · sky brightness &amp; faintest visible stars: Schaefer (1990, 1998), Krisciunas &amp; Schaefer (1991) · <span id="sndCredit">sounds are synthesized</span></p>
 
 <script>// Star data from d3-celestial (c) 2015 Olaf Frohn, BSD-3-Clause; based on the Hipparcos/Tycho catalogs.
 // STARS: base64, 6 bytes/star: uint16 RA (0..65536 = 0..360 deg), uint16 Dec ((d+90)/180*65535), uint8 (mag+2)*25, uint8 (B-V+0.5)*100
@@ -259,6 +289,7 @@ const Astro = window.Astronomy || null;
 const S = { lat: 37.872, lon: -122.273, place: 'Berkeley', offset: 0, speed: 1, gain: 1, yaw: 180,
   lines: false, ground: true, air: true, adapt: true, sound: false };
 const SAIL = { on: false };                     // sailing state (filled in by the sailing section)
+let faintNow = { m0: 6.5, m: 6.5, cause: 'a dark sky', sqm: 21.7 }, lastGain = NaN, gainShowT = 0;
 let adaptT = 300, adaptF = 1;                  // seconds your eyes have been in the dark (desktop starts part-adapted)
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const look = { yaw: 0, pitch: 0.5 };          // desktop view direction
@@ -292,29 +323,46 @@ local.add(markers);
 // ---------- stars ----------
 const STAR_VS = `
 attribute float aMag, aSeed, aTw; attribute vec3 aCol;
-uniform float uGain, uViewH, uExt, uLim, uAV, uTime, uTw; uniform vec3 uCenter, uFwd;
+uniform float uViewH, uAV, uTime, uTw, uGainL, uAdapt, uK, uKs, uMirror, uTT, uDD, uC4, uMM, uC3, uBN, uLP;
+uniform vec3 uCenter, uFwd, uSunD, uMoonD;
 varying vec3 vCol; varying float vI, vPx;
+float p10(float x){ return exp(2.3025851 * x); }
+float lg10(float x){ return 0.4342945 * log(x); }
+float airX(float c){ c = max(c, 0.0); return 1.0 / (c + 0.025 * exp(-11.0 * c)); }
+float scatF(float c, float soft){ float r = acos(c) + 1e-4; return 18886.28 / (r * r + soft) + p10(6.15 - r * 1.43239) + 229086.77 * (1.06 + c * c); }
 void main(){
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vec3 d = normalize(wp.xyz - uCenter);
   float ppd = projectionMatrix[1][1] * uViewH * 0.5 * 0.0174533;       // pixels per degree in this view
   float zoomG = 2.0 * log(max(1.0, ppd / 32.0)) * 0.4342945;           // zoomed in: act like a bigger aperture, fainter stars appear
   float faint = smoothstep(2.5, 4.5, aMag);
-  // rods: faint stars pop out 7-40 deg off-centre and fade in the rod-free centre of view
   float ecc = acos(clamp(dot(d, uFwd), -1.0, 1.0));
-  float m = aMag - zoomG + uAV * faint * (0.45 * (1.0 - smoothstep(0.03, 0.08, ecc)) - 0.8 * smoothstep(0.12, 0.35, ecc) * (1.0 - smoothstep(0.7, 1.2, ecc)));
-  float vis = smoothstep(uLim + 0.5, uLim - 0.5, m);                     // night-vision limiting magnitude
-  float ext = mix(1.0, 0.3 + 0.7 * smoothstep(-0.02, 0.3, d.y), uExt);    // dimmer near the horizon
+  // sky brightness here, nanolamberts (Schaefer 1998; moonlight: Krisciunas & Schaefer 1991)
+  float cz = max(mix(d.y, abs(d.y), uMirror), 0.0), X = airX(cz), kx = p10(-0.4 * uK * X), sc = 1.0 - kx;
+  float vr = 0.4 + 0.6 / sqrt(0.04 + 0.96 * cz * cz);
+  float cs = clamp(dot(d, uSunD), -1.0, 1.0), cm = clamp(dot(d, uMoonD), -1.0, 1.0);
+  float bd = uDD * sc * (scatF(cs, 0.0007) * uC4 + 440000.0 * (1.0 - uC4));                       // daylight
+  float bt = uTT * p10(0.063662 * acos(cz) / max(uK, 0.05)) * (1.7453293 / (acos(cs) + 1e-4)) * sc;  // twilight
+  float B = uBN * vr * kx + uLP * vr + min(bd, bt) + uMM * sc * (scatF(cm, 0.0005) * uC3 + 440000.0 * (1.0 - uC3));
+  // faintest star the eye can see against it (Schaefer 1990): rods once dark-adapted, cones otherwise
+  float sb = sqrt(B), mRod = 8.68 - 5.0 * lg10(1.0 + 0.158 * sb), mCone = 4.305 - 5.0 * lg10(1.0 + 0.001587 * sb);
+  float eye = mCone + max(0.0, mRod - mCone) * uAdapt;
+  float q = mRod > mCone ? 1.2 : 1.0;                                    // the air dims the star too
+  // looked at dead-on, the faintest stars fade: the centre of the eye has no rods
+  float m = aMag + q * uKs * X - zoomG + uAV * faint * 0.5 * (1.0 - smoothstep(0.03, 0.08, ecc));
+  float lim = eye + uGainL;
+  float vis = smoothstep(lim + 0.25, lim - 0.5, m);
+  float ref = 6.5 + uGainL - q * uKs + (1.0 - smoothstep(2.5, 6.0, eye)) * (eye - 6.84);   // in a bright sky the eye's exposure follows it
   // twinkling: stronger through the thick air near the horizon
   float air = 1.0 - smoothstep(0.0, 0.7, d.y);
   float amp = uTw * aTw * (0.04 + 0.5 * air * air);
   float ph = aSeed * 6.2831853;
   float n = 0.5 * sin(uTime * (8.0 + 5.0 * aSeed) + ph) + 0.35 * sin(uTime * (14.0 + 6.0 * fract(aSeed * 7.31)) + 2.7 * ph) + 0.15 * sin(uTime * 23.0 + 5.1 * ph);
-  float I = uGain * ext * vis * max(0.0, 1.0 + 1.6 * amp * n) * pow(10.0, -0.4 * (m - 6.5));   // flux vs a mag 6.5 star
+  float I = vis * max(0.0, 1.0 + 1.6 * amp * n) * p10(-0.4 * (m - ref));
   vI = min(pow(I, 0.38) * 0.13, 1.0);                                    // compress into the display range
   float sizeDeg = min(0.085 + 0.024 * log2(1.0 + I), 0.32);            // brighter = slightly bigger glow
   vPx = clamp(sizeDeg * clamp(ppd, 20.0, 32.0), 2.5, 12.0);             // stops growing once zoomed: stars stay sharp points
-  gl_PointSize = I < 0.02 ? 0.0 : vPx;                                   // skip stars your eyes can't see yet
+  gl_PointSize = I < 0.02 ? 0.0 : vPx;                                   // skip stars your eyes can't see
   float n2 = sin(uTime * 11.0 + 3.3 * ph);
   vCol = clamp(aCol + amp * (1.0 - faint) * 0.35 * vec3(n2, -0.3 * n2, -n2), 0.0, 1.0);   // low bright stars flash colour
   gl_Position = projectionMatrix * viewMatrix * wp;
@@ -329,10 +377,70 @@ void main(){
   float a = exp(-r2 * vPx * vPx * 0.25 / (2.0 * sig * sig));           // soft dot, peak survives at tiny sizes
   gl_FragColor = vec4(vCol * vI * a * 1.1, 1.0);
 }`;
-const starU = { uGain: { value: 1 }, uViewH: { value: 1000 }, uExt: { value: 1 }, uCenter: { value: new THREE.Vector3() },
-  uLim: { value: 7.5 }, uAV: { value: 0 }, uTime: { value: 0 }, uTw: { value: 1 }, uFwd: { value: new THREE.Vector3(0, 0, -1) } };
+const starU = { uViewH: { value: 1000 }, uCenter: { value: new THREE.Vector3() }, uAV: { value: 0 }, uTime: { value: 0 }, uTw: { value: 1 }, uFwd: { value: new THREE.Vector3(0, 0, -1) },
+  uGainL: { value: 0 }, uAdapt: { value: 1 }, uK: { value: 0.25 }, uKs: { value: 0.25 }, uMirror: { value: 0 }, uTT: { value: 0 }, uDD: { value: 0 }, uC4: { value: 1 },
+  uMM: { value: 0 }, uC3: { value: 1 }, uBN: { value: 81 }, uLP: { value: 0 }, uSunD: { value: new THREE.Vector3(0, -1, 0) }, uMoonD: { value: new THREE.Vector3(0, -1, 0) } };
 const starMat = new THREE.ShaderMaterial({ uniforms: starU, vertexShader: STAR_VS, fragmentShader: STAR_FS,
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+
+// ---------- sky light: how moonlight, twilight, daylight and light pollution hide faint stars ----------
+// Sky brightness (nanolamberts, V band) after Schaefer, "To the visual limits", Sky & Telescope 95(5), 1998,
+// whose moonlight term is Krisciunas & Schaefer, PASP 103, 1033 (1991). The faintest star the eye can see against
+// that sky follows Schaefer, PASP 102, 212 (1990): Hecht's threshold law, rods when dark-adapted, cones otherwise.
+// The star shader evaluates the same formulas per star; skyAt() mirrors them on the CPU for the readouts.
+let SKY_K = 0.2;                                 // V-band extinction, mag per air mass: 0.20 a good clear night, 0.25 humid sea air
+const NL = 1 / 1.11e-15;                         // Schaefer's brightness units -> nanolamberts
+const LP_SQM = { none: 0, rural: 21.3, suburban: 20.3, urban: 18.8, city: 17.8 };   // zenith sky, mag/arcsec² (Bortle 3, 5, 7, 9)
+const nlFromSqm = v => 34.08 * Math.exp(20.7233 - 0.92104 * v);                   // Garstang (1989)
+const sqmFromNl = b => (20.7233 - Math.log(b / 34.08)) / 0.92104;
+const SKY = { moon: 1, sun: 1, lp: 'none' };    // the realism knobs (1 = realistic); at sea always realistic
+const skyP = { tt: 0, dd: 0, c4: 1, mm: 0, c3: 1, bn: 1e-13 * NL, lp: 0, sunAlt: -90, moonAlt: -90 };
+let moonPhaseAng = 90, moonEclF = 1;
+const airX = c => { c = Math.max(c, 0); return 1 / (c + 0.025 * Math.exp(-11 * c)); };
+const scatF = (c, soft) => { const r = Math.acos(Math.min(1, Math.max(-1, c))) + 1e-4; return 18886.28 / (r * r + soft) + 10 ** (6.15 - r * 1.43239) + 229086.77 * (1.06 + c * c); };
+const lpNl = k => LP_SQM[k] ? Math.max(0, nlFromSqm(LP_SQM[k]) - nlFromSqm(21.68)) : 0;   // light added above the natural sky
+// per-frame terms that don't depend on where in the sky you look
+function setSkyLight(sunW, moonW, ecl, sea) {
+  SKY_K = sea ? 0.25 : 0.2;
+  const moonK = sea ? 1 : SKY.moon, sunK = sea ? 1 : SKY.sun, sunS = sunK * Math.max(ecl, 1e-4);
+  const as = Math.asin(Math.max(-1, Math.min(1, sunW[1]))) / D2R;
+  skyP.sunAlt = as; skyP.moonAlt = Math.asin(Math.max(-1, Math.min(1, moonW[1]))) / D2R;
+  skyP.tt = 10 ** (-6.724 + 0.4 * as) * NL * sunS;                 // twilight
+  skyP.dd = 9.289663e-12 * NL * sunS;                               // daylight
+  skyP.c4 = 10 ** (-0.4 * SKY_K * airX(sunW[1]));
+  const a = Math.abs(moonPhaseAng), mm = -12.73 + 0.026 * a + 4e-9 * a ** 4;     // the Moon's magnitude at this phase
+  const fade = Math.min(1, Math.max(0, 1 + moonW[1] / 0.05));                     // gone once it has set
+  skyP.mm = 10 ** (-0.4 * (mm + 54.32)) * NL * fade * moonK * moonEclF;
+  skyP.c3 = 10 ** (-0.4 * SKY_K * airX(moonW[1]));
+  skyP.lp = sea ? 0 : lpNl(SKY.lp);
+}
+// sky brightness in one direction (world, y up), split by source
+function skyAt(d) {
+  const cz = Math.max(d[1], 0), X = airX(cz), kx = 10 ** (-0.4 * SKY_K * X), sc = 1 - kx;
+  const vr = 0.4 + 0.6 / Math.sqrt(0.04 + 0.96 * cz * cz);
+  const cs = d[0] * sunWv[0] + d[1] * sunWv[1] + d[2] * sunWv[2], cm = d[0] * moonWv[0] + d[1] * moonWv[1] + d[2] * moonWv[2];
+  const bd = skyP.dd * sc * (scatF(cs, 0.0007) * skyP.c4 + 440000 * (1 - skyP.c4));
+  const bt = skyP.tt * 10 ** (0.063662 * Math.acos(cz) / Math.max(SKY_K, 0.05)) * (1.7453293 / (Math.acos(Math.min(1, Math.max(-1, cs))) + 1e-4)) * sc;
+  const nat = skyP.bn * vr * kx, lp = skyP.lp * vr, sun = Math.min(bd, bt), moon = skyP.mm * sc * (scatF(cm, 0.0005) * skyP.c3 + 440000 * (1 - skyP.c3));
+  return { nat, lp, sun, moon, B: nat + lp + sun + moon };
+}
+const sunWv = [0, -1, 0], moonWv = [0, -1, 0];
+// faintest star (V, above the atmosphere's extinction) against brightness B: rods once dark-adapted, cones otherwise
+function eyeLimit(B, adapt) {
+  const sb = Math.sqrt(B), rod = 8.68 - 5 * Math.log10(1 + 0.158 * sb), cone = 4.305 - 5 * Math.log10(1 + 0.001587 * sb);
+  return { eye: cone + Math.max(0, rod - cone) * adapt, rod, cone, q: rod > cone ? 1.2 : 1.0 };
+}
+// the readout: faintest star overhead now, without and with the brightness setting, and what limits it
+function faintestNow() {
+  const s = skyAt([0, 1, 0]), e = eyeLimit(s.B, adaptF), full = eyeLimit(s.B, 1);
+  const ks = S.air ? SKY_K : 0, m0 = e.eye - e.q * ks;            // a star overhead still loses q·k to the air
+  let cause = 'a dark sky';
+  const big = Math.max(s.sun, s.moon, s.lp);
+  if (big > 0.6 * s.nat) cause = big === s.sun ? (skyP.sunAlt > -0.8 ? 'daylight' : 'twilight') : big === s.moon ? 'moonlight' : 'light pollution';
+  if (full.eye - e.eye > 0.3) cause = `eyes still adapting (${Math.round(adaptF * 100)}%)`;
+  return { m0, m: m0 + 2.5 * Math.log10(S.gain), cause, sqm: sqmFromNl(s.B) };
+}
+
 
 function bvColor(bv) {                     // B-V colour index -> soft RGB
   const T = 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62)), t = T / 100;
@@ -430,11 +538,12 @@ const ground = new THREE.Mesh(new THREE.SphereGeometry(400, 48, 16, 0, Math.PI *
         gl_FragColor = vec4(c, 1.0); }` }));
 local.add(ground);
 
-const airU = { uCity: { value: 1 }, uSun: { value: new THREE.Vector3(0, -1, 0) }, uOn: { value: 1 }, uDome: { value: new THREE.Vector3(-0.7071, 0, 0.7071) } };
+const airU = { uCity: { value: 1 }, uSun: { value: new THREE.Vector3(0, -1, 0) }, uOn: { value: 1 }, uDome: { value: new THREE.Vector3(-0.7071, 0, 0.7071) },
+  uMoonL: { value: 0 }, uMoonD: { value: new THREE.Vector3(0, -1, 0) }, uLPL: { value: 0 } };
 const air = new THREE.Mesh(new THREE.SphereGeometry(420, 48, 24), new THREE.ShaderMaterial({
   uniforms: airU, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: 'varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform vec3 uSun, uDome; uniform float uOn, uCity; varying vec3 vPos;
+  fragmentShader: `uniform vec3 uSun, uDome, uMoonD; uniform float uOn, uCity, uMoonL, uLPL; varying vec3 vPos;
     void main(){ vec3 d = normalize(vPos); float h = d.y; if (h < -0.02) discard;
       float hz = exp(-max(h, 0.0) / 0.07);
       float s = uSun.y;                                      // sine of the Sun's altitude
@@ -446,6 +555,9 @@ const air = new THREE.Mesh(new THREE.SphereGeometry(420, 48, 24), new THREE.Shad
       c += vec3(0.08, 0.05, 0.028) * pow(max(dot(hd / max(length(hd), 1e-4), uDome), 0.0), 5.0) * exp(-max(h, 0.0) / 0.12) * uCity;   // city light dome
       c += day * day * mix(vec3(0.16, 0.3, 0.6), vec3(0.45, 0.55, 0.7), hz) * 0.9;
       c += tw * vec3(0.55, 0.28, 0.12) * pow(toSun, 3.0) * hz * 0.8;
+      float toMoon = max(dot(d, uMoonD), 0.0);
+      c += uMoonL * vec3(0.045, 0.06, 0.1) * (0.55 + 0.45 * hz + 0.6 * pow(toMoon, 8.0));   // moonlit sky, brightest near the Moon
+      c += uLPL * vec3(0.085, 0.065, 0.045) * (0.35 + 0.65 * exp(-max(h, 0.0) / 0.25));    // light pollution, strongest low down
       gl_FragColor = vec4(c * uOn, 1.0); }`
 }));
 air.renderOrder = 5;
@@ -606,6 +718,10 @@ function updateBodies(ms) {
   shadowAxis.set(-gs.x, -gs.y, -gs.z).normalize();
   const piM = Math.asin(6378.1 / dM), piS = Math.asin(6378.1 / dS), sS = Math.asin(696000 / dS);
   moonU.uUmb.value = 1.02 * (piM + piS - sS); moonU.uPen.value = 1.02 * (piM + piS + sS);
+  // how much moonlight reaches the sky: its phase, and Earth's shadow during a lunar eclipse
+  moonPhaseAng = ill.phase_angle;
+  { const th = Math.acos(Math.max(-1, Math.min(1, moonGeo.dot(shadowAxis)))), u = moonU.uUmb.value, pn = moonU.uPen.value, rm = Math.asin(1737.4 / dM);
+    const f = Math.min(1, Math.max(0, (th - u + rm) / (pn - u + 2 * rm))); moonEclF = Math.max(2e-4, f * f * (3 - 2 * f)); }
   moonU.uEarth.value = 1 - ill.phase_fraction;    // earthshine is strongest when the Moon is a thin crescent
   // solar eclipse: how much of the Sun's disk the Moon covers, seen from here
   const sep = Math.acos(Math.min(1, vs[0] * vm[0] + vs[1] * vm[1] + vs[2] * vm[2])), rs = sS, rm = Math.asin(1737.4 / (dM - 6000));
@@ -708,32 +824,49 @@ async function buildTextLabels() {
 buildTextLabels();
 
 // ---------- VR HUD panel ----------
-const hudC = document.createElement('canvas'); hudC.width = 1024; hudC.height = 560;
+const hudC = document.createElement('canvas'); hudC.width = 1024; hudC.height = 660;
 const hudTex = new THREE.CanvasTexture(hudC); hudTex.minFilter = THREE.LinearFilter; hudTex.generateMipmaps = false;
-const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.547), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, depthTest: false, depthWrite: false }));
+const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.6445), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, depthTest: false, depthWrite: false }));
 hud.renderOrder = 10; hud.visible = false; scene.add(hud);
 let hudUntil = 0, helpUntil = 0, hudKey = '', hudDrawT = 0;
 const SAIL_HELP = ['Right stick ↔ steer (port/starboard) · ↕ brightness · hold right trigger: quadrant', 'X: chart · Y: compass rose / true position · B: clock speed · R-click: skip to dusk/dawn',
   'Left stick: turn the view (click to level) · Grip: constellation lines · hold B: leave the ship'];
 const HELP = ['Right trigger: lines · Grip: ground · Right stick ↔ time ↕ brightness', 'A: panel · hold A: interstellar travel · hold B: sail with Columbus, 1492',
-  'X: telescope on what you look at · left stick aims · right stick ↕ zooms', 'Left stick: turn the view · click: level it · hold: night eyes', 'Left trigger: sound · Y: air glow'];
+  'X: telescope on what you look at · left stick aims · right stick ↕ zooms', 'Left stick: turn the view · click: level it · hold: night eyes', 'Left trigger: sound · Y: air glow · hold Y: sky light (realistic / no moonlight / no moon or sun light)'];
 const adaptLine = () => S.adapt && adaptF < 0.97 ? `Eyes adapting to the dark · ${Math.round(adaptF * 100)}%` : '';
 function drawHud(now) {
   const help = now < helpUntil, rows = SAIL.on ? sailLines().map((l, i) => [l, i ? 30 : 38, i ? 500 : 600, i ? (i > 2 ? '#ffc46b' : '#aab6d2') : '#eef1f8'])
     : TR.on ? [[travelLines()[0], 40, 600, '#eef1f8'], [travelLines()[1], 32, 500, '#aab6d2']]
     : [[statusTime(), 46, 600, '#eef1f8'], [statusPlace(), 34, 500, '#aab6d2']];
   if (adaptLine()) rows.push([adaptLine(), 32, 500, '#d2c493']);
+  if (!TR.on && (now < gainShowT || help)) {
+    if (now < skyMsgT) rows.push([skyMsg, 32, 600, '#ffd38a']);
+    rows.push([faintLine(), 30, 500, '#cfe3ff']);
+    if (now < gainShowT) rows.push(['scale ' + faintNow.m0.toFixed(1) + ' ' + S.gain.toFixed(2), 40, 500, '#cfe3ff', 'scale']);
+  }
   if (tel.on) rows.push([`Telescope ${Math.round(26 / tel.fov)}×  ·  ${tel.fov < 1 ? tel.fov.toFixed(2) : tel.fov.toFixed(1)}° field`, 32, 500, '#9fd8f0']);
   if (SAIL.on && now < SAIL.toastT) rows.push([SAIL.toast.slice(0, 92), 27, 500, '#ffd38a']);
   if (help) { renderLines().forEach(l => rows.push([l, 28, 500, '#a6e0d0'])); (SAIL.on ? SAIL_HELP : TR.on ? TRAVEL_HELP : HELP).forEach(h => rows.push([h, 27, 500, '#ffc46b'])); }
   const key = rows.map(r => r[0]).join('|');
   if (key === hudKey || (now - hudDrawT < 250 && hudKey)) return;   // each redraw re-uploads the panel, so keep them rare
   hudKey = key; hudDrawT = now;
-  const x = hudC.getContext('2d'); x.clearRect(0, 0, 1024, 560);
+  const x = hudC.getContext('2d'); x.clearRect(0, 0, 1024, 660);
   const hgt = 40 + rows.reduce((s, r) => s + r[1] * 1.45, 0);
-  x.fillStyle = 'rgba(7,11,24,.86)'; x.beginPath(); x.roundRect(4, 4, 1016, Math.min(552, hgt), 28); x.fill();
-  let y = 30; for (const r of rows) { x.font = `${r[2]} ${r[1]}px ${FONT}`; x.fillStyle = r[3]; x.textBaseline = 'top'; x.fillText(r[0], 36, y); y += r[1] * 1.45; }
+  x.fillStyle = 'rgba(7,11,24,.86)'; x.beginPath(); x.roundRect(4, 4, 1016, Math.min(652, hgt), 28); x.fill();
+  let y = 30; for (const r of rows) {
+    if (r[4] === 'scale') drawMagScale(x, 36, y, 952, r[1]);
+    else { x.font = `${r[2]} ${r[1]}px ${FONT}`; x.fillStyle = r[3]; x.textBaseline = 'top'; x.fillText(r[0], 36, y); }
+    y += r[1] * 1.45; }
   hudTex.needsUpdate = true;
+}
+function drawMagScale(x, x0, y0, w, h) {       // the brightness range as a bar, with the faintest magnitude at each point
+  const t = (Math.log(S.gain) - GAIN_MIN) / (GAIN_MAX - GAIN_MIN), yb = y0 + h * 0.85;
+  x.strokeStyle = 'rgba(170,182,210,.55)'; x.lineWidth = 4; x.beginPath(); x.moveTo(x0, yb); x.lineTo(x0 + w, yb); x.stroke();
+  x.font = `500 ${Math.round(h * 0.62)}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'bottom'; x.fillStyle = '#aab6d2'; x.lineWidth = 3;
+  for (const [M, tt] of magTicks(faintNow.m0)) { const px = x0 + tt * w; x.beginPath(); x.moveTo(px, yb - 9); x.lineTo(px, yb + 9); x.stroke(); x.fillText('mag ' + M, px, yb - 12); }
+  x.strokeStyle = '#ffc46b'; x.beginPath(); x.moveTo(x0 + 0.5 * w, yb - 6); x.lineTo(x0 + 0.5 * w, yb + 6); x.stroke();
+  x.fillStyle = '#ffc46b'; x.beginPath(); x.moveTo(x0 + t * w, yb + 4); x.lineTo(x0 + t * w - 11, yb + 22); x.lineTo(x0 + t * w + 11, yb + 22); x.closePath(); x.fill();
+  x.textAlign = 'left'; x.textBaseline = 'top';
 }
 function placeHud() {                            // just below where you're looking, even straight up while lying down
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -763,6 +896,7 @@ const statusTime = () => new Date(simMs()).toLocaleString(undefined, { month: 's
 const statusPlace = () => `${S.place} · ${Math.abs(S.lat).toFixed(2)}° ${S.lat >= 0 ? 'N' : 'S'}, ${Math.abs(S.lon).toFixed(2)}° ${S.lon >= 0 ? 'E' : 'W'}`;
 let domKey = '';
 function updateDom() {
+  updateMagScale(performance.now());
   if (TR.on) { const [a, b] = travelLines(), k2 = a + ' · ' + b; if (k2 !== domKey) { $('where').textContent = a; $('tInfo').textContent = b; domKey = k2; } return; }
   if (SAIL.on) { const k3 = 'Aboard the Santa María · ' + shipTime(); if (k3 !== domKey) { $('where').textContent = k3; domKey = k3; } return; }   // no true position here
   const k = statusPlace() + ' · ' + statusTime() + (adaptLine() ? ' · eyes ' + Math.round(adaptF * 100) + '%' : '');
@@ -777,7 +911,7 @@ function setToggle(k, v) {
   if (TR.lineObj) TR.lineObj.visible = S.lines && TR.on;
   ground.visible = horizon.visible = S.ground && !TR.on && !SAIL.on;
   markers.visible = !SAIL.on && !TR.on;
-  airU.uOn.value = S.air ? 1 : 0; starU.uExt.value = S.air ? 1 : 0;
+  airU.uOn.value = S.air ? 1 : 0;
   if (k === 'adapt' && v) adaptT = 0;          // turning night eyes on starts the 15-minute adaptation again
   if (k === 'sound') setSound(v);
   showHud(2.5);
@@ -1000,9 +1134,45 @@ addEventListener('keydown', e => {
   else if (k === 'a') setToggle('air', !S.air); else if (k === 'n') setToggle('adapt', !S.adapt);
   else if (k === 's') setToggle('sound', !S.sound); else if (k === 'm') $('bMoon').click();
   else if (k === 'f') cycleSpeed(); else if (k === '[') shiftTime(-1);
-  else if (k === ']') shiftTime(1); else if (k === '0') nowTime();
+  else if (k === ']') shiftTime(1); else if (k === '0') nowTime(); else if (k === 'k') cycleSkyPreset();
   else if (k === '-' || k === '=' || k === '+') { S.gain = Math.min(4, Math.max(0.25, S.gain * (k === '-' ? 0.85 : 1.18))); $('gain').value = Math.log(S.gain).toFixed(2); }
 });
+
+// ---------- sky light controls ----------
+const SKY_PRESETS = [['realistic', 1, 1], ['no moonlight', 0, 1], ['no moon or sun light', 0, 0]];
+let skyMsg = '', skyMsgT = 0;
+function applySky(save = true) {
+  $('kMoon').value = Math.round(SKY.moon * 100); $('kMoonV').textContent = Math.round(SKY.moon * 100) + '%';
+  $('kSun').value = Math.round(SKY.sun * 100); $('kSunV').textContent = Math.round(SKY.sun * 100) + '%';
+  $('kLP').value = SKY.lp;
+  if (save) try { localStorage.setItem('vrsky-skylight', JSON.stringify(SKY)); } catch (e) {}
+}
+function cycleSkyPreset() {
+  if (SAIL.on || TR.on) return;
+  const i = SKY_PRESETS.findIndex(p => p[1] === SKY.moon && p[2] === SKY.sun), p = SKY_PRESETS[(i + 1) % SKY_PRESETS.length];
+  SKY.moon = p[1]; SKY.sun = p[2]; applySky();
+  skyMsg = 'Sky light: ' + p[0]; skyMsgT = performance.now() + 3500; gainShowT = skyMsgT; showHud(3.5);
+}
+$('kMoon').oninput = e => { SKY.moon = +e.target.value / 100; applySky(); };
+$('kSun').oninput = e => { SKY.sun = +e.target.value / 100; applySky(); };
+$('kLP').onchange = e => { SKY.lp = e.target.value in LP_SQM ? e.target.value : 'none'; applySky(); };
+try { const j = JSON.parse(localStorage.getItem('vrsky-skylight') || 'null');
+  if (j) { SKY.moon = Math.min(1, Math.max(0, +j.moon || 0)); SKY.sun = Math.min(1, Math.max(0, +j.sun || 0)); SKY.lp = j.lp in LP_SQM ? j.lp : 'none'; } } catch (e) {}
+applySky(false);
+// the brightness slider's scale: where on it each magnitude becomes the faintest you can see overhead
+const GAIN_MIN = -1.4, GAIN_MAX = 1.4, MAG_PER_STEP = 2.5 / Math.LN10;   // slider value is ln(gain); 2.5·log10(gain) magnitudes
+const magTicks = (m0) => { const out = []; for (let M = Math.ceil(m0 + GAIN_MIN * MAG_PER_STEP); M <= m0 + GAIN_MAX * MAG_PER_STEP; M++) out.push([M, ((M - m0) / MAG_PER_STEP - GAIN_MIN) / (GAIN_MAX - GAIN_MIN)]); return out; };
+let magKey = '';
+function updateMagScale(now) {
+  const f = faintNow, hot = now < gainShowT;
+  const txt = SAIL.on || !TR.on ? `faintest mag ${f.m.toFixed(1)} · ${f.cause}` : '';
+  const key = txt + '|' + f.m0.toFixed(2) + '|' + hot;
+  if (key === magKey) return; magKey = key;
+  $('limTxt').textContent = txt; $('limTxt').classList.toggle('hot', hot);
+  const pos = t => `calc(${(t * 100).toFixed(2)}% + ${((0.5 - t) * 16).toFixed(1)}px)`;
+  $('magTicks').innerHTML = TR.on ? '' : magTicks(f.m0).map(([M, t]) => `<i style="left:${pos(t)}">${M}</i>`).join('') + `<i class="eye" style="left:${pos(0.5)}" title="typical eyes"></i>`;
+}
+const faintLine = () => `Faintest stars overhead: mag ${faintNow.m.toFixed(1)} · ${faintNow.cause}`;
 
 // ---------- place ----------
 function setPlace(lat, lon, name) {
@@ -1779,7 +1949,7 @@ $('sRate').onchange = e => { SAIL.rate = +e.target.value; };
 $('sMotion').onchange = e => { SAIL.motion = e.target.value; try { localStorage.setItem('vrsky-sail-motion', SAIL.motion); } catch (er) {} if (SAIL.motion === 'steady') resetRide(); };
 $('sNew').onclick = () => { newVoyage(); saveVoyage(); toast('A new voyage: 8 September 1492, off El Hierro, at dusk.', 5); };
 $('sLeave').onclick = () => setSail(false);
-window.__SAIL = SAIL; window.__setSail = setSail; window.__dbg = () => ({ ocean: ocean.visible, prog: renderer.info.programs.length, calls: renderer.info.render.calls, oceanPos: ocean.position.toArray(), cam: camera.position.toArray(), far: camera.far, sky: oceanU.uHor.value.toArray() }); window.__lookYP = (y, p) => { look.yaw = y; look.pitch = p; }; window.__sailLines = () => sailLines();
+window.__hudPNG = () => hudC.toDataURL('image/png'); window.__sky = () => ({ SKY: { ...SKY }, faint: { ...faintNow }, K: SKY_K, gain: S.gain, adapt: adaptF }); window.__SAIL = SAIL; window.__setSail = setSail; window.__drawChart = drawChart; window.__chartPNG = () => { drawChart(); return chartC.toDataURL('image/png'); }; window.__dbg = () => ({ ocean: ocean.visible, prog: renderer.info.programs.length, calls: renderer.info.render.calls, oceanPos: ocean.position.toArray(), cam: camera.position.toArray(), far: camera.far, sky: oceanU.uHor.value.toArray() }); window.__lookYP = (y, p) => { look.yaw = y; look.pitch = p; }; window.__sailLines = () => sailLines();
 $('tWarp').onclick = () => { TR.warp = !TR.warp; $('tWarp').setAttribute('aria-pressed', TR.warp); };
 window.__camFwd = () => { const v = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); return [v.x, v.y, v.z]; }; window.__lines = () => travelLines(); window.S = S;
 window.__TR = TR; window.__flyTo = name => { const t = TR.targets.find(t => t.name.split('  ')[0] === name); if (t) { target = t; flyTo(t); } return !!t; };
@@ -2375,7 +2545,7 @@ const stickCurve = v => Math.sign(v) * Math.max(0, (Math.abs(v) - 0.15) / 0.85) 
 
 // ---------- controllers ----------
 const prevBtn = {};
-let aDown = 0, aFired = false, lcDown = 0, lcFired = false, bDown = 0, bFired = false;
+let aDown = 0, aFired = false, lcDown = 0, lcFired = false, bDown = 0, bFired = false, yDown = 0, yFired = false;
 function pollXR(dt, frame) {
   const s = renderer.xr.getSession(); if (!s) return;
   TR.push = 0; TR.aimW = null;
@@ -2445,7 +2615,13 @@ function pollXR(dt, frame) {
     if (edge(1)) setToggle('ground', !S.ground);
     if (hand !== 'left' && edge(3)) nowTime();
     if (hand === 'left' && edge(4)) toggleTelescope();
-    if (hand === 'left' && edge(5)) setToggle('air', !S.air);
+    if (hand === 'left') {                        // Y: tap = air glow, hold 0.8 s = next sky-light preset
+      const yb = !!gp.buttons[5]?.pressed;
+      if (yb && !yDown) { yDown = now; yFired = false; }
+      if (yb && !yFired && now - yDown > 800) { yFired = true; cycleSkyPreset(); }
+      if (!yb && yDown) { if (!yFired) setToggle('air', !S.air); yDown = 0; }
+      prevBtn['left5'] = yb;
+    }
     if (hand !== 'left') {
       if (Math.abs(sx) > 0.15) { const r = Math.sign(sx) * ((Math.abs(sx) - 0.15) / 0.85) ** 2 * 3 * 3600; S.offset += r * dt * 1000; showHud(2); }
       if (Math.abs(sy) > 0.15) {
@@ -2511,18 +2687,30 @@ renderer.setAnimationLoop((time, frame) => {
   moon.updateMatrixWorld(); moon.getWorldPosition(moonU.uCenterW.value);
   corona.material.opacity = THREE.MathUtils.smoothstep(1 - eclipseF, 0.97, 1.0);   // corona only near totality
   groundU.uDay.value = day;
-  starU.uGain.value = S.gain * (1 - 0.92 * day);
   starU.uCenter.value.copy(c);
 
   // night eyes: fast cone phase then slow rod phase, ~15 min to full; daylight undoes it in seconds
   if (day > 0.25) adaptT *= Math.exp(-dt / 4); else adaptT += dt;
   adaptF = S.adapt ? 1 - 0.45 * Math.exp(-adaptT / 60) - 0.55 * Math.exp(-adaptT / 300) : 1;
-  starU.uLim.value = 3.2 + 3.9 * adaptF;
+  // sky light: how bright the sky is everywhere, and so which stars the eye can pick out of it
+  const mwv = toWorld(moonLocalDir);
+  sunWv.splice(0, 3, sw[0], sw[1], sw[2]); moonWv.splice(0, 3, mwv[0], mwv[1], mwv[2]);
+  setSkyLight(sw, mwv, eclipseF, SAIL.on);
+  starU.uSunD.value.set(sw[0], sw[1], sw[2]); starU.uMoonD.value.set(mwv[0], mwv[1], mwv[2]);
+  starU.uTT.value = skyP.tt; starU.uDD.value = skyP.dd; starU.uC4.value = skyP.c4; starU.uMM.value = skyP.mm; starU.uC3.value = skyP.c3;
+  starU.uBN.value = skyP.bn; starU.uLP.value = skyP.lp; starU.uK.value = SKY_K; starU.uKs.value = S.air ? SKY_K : 0;
+  starU.uMirror.value = !S.ground && !SAIL.on ? 1 : 0;
+  starU.uGainL.value = 2.5 * Math.log10(S.gain); starU.uAdapt.value = adaptF;
   starU.uAV.value = S.adapt ? adaptF : 0;
+  faintNow = faintestNow();
+  { const z = skyAt([0, 1, 0]); airU.uMoonL.value = Math.min(1, Math.log10(1 + z.moon / z.nat) / 1.5); airU.uLPL.value = Math.min(1.4, Math.log10(1 + z.lp / z.nat) / 1.5);
+    airU.uMoonD.value.set(mwv[0], mwv[1], mwv[2]); }
+  if (S.gain !== lastGain) { if (!Number.isNaN(lastGain)) { gainShowT = now + 3000; if (xr) showHud(3); } lastGain = S.gain; }
   starU.uTw.value = S.air ? 1 : 0;
   starU.uTime.value = (now / 1000) % 1000;
   starU.uFwd.value.set(0, 0, -1).applyQuaternion(camera.quaternion);
-  domeU.uMW.value = 0.22 * Math.sqrt(S.gain) * (1 - day) ** 2 * (S.air && !TR.on ? 0.85 : 1) * adaptF ** 1.5 * (TR.on ? TR.expo : 1);
+  const mwSee = TR.on ? adaptF ** 1.5 : THREE.MathUtils.smoothstep(faintNow.m0, 4.2, 6.4) ** 1.5;   // the Milky Way fades with the faint stars
+  domeU.uMW.value = 0.22 * Math.sqrt(S.gain) * mwSee * (S.air && !TR.on ? 0.85 : 1) * (TR.on ? TR.expo : 1);
   airU.uCity.value = SAIL.on ? 0 : 1;
   if (SAIL.on) sailRender(dt, now, c, xr);
   if (TR.on) { travelStep(dt, now, c); if (TR.on) updateWarp(dt, c); }
