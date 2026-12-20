@@ -2655,7 +2655,7 @@ const RATE_NAME = { 1: 'real time', 60: '1 min = 1 h', 600: '1 min = 10 h', 3600
 function sailLines() {
   const mag = (SAIL.hdg - decl1492(SAIL.lon) + 360) % 360, days = (SAIL.ms - SAIL.startMs) / 864e5;
   const l = [shipTime() + ' · ' + RATE_NAME[SAIL.rate],
-    `Compass ${pointName(mag)} (${Math.round(mag)}°) · ${SAIL.v.toFixed(1)} knots · wind from ${pointName(SAIL.wind.from)}, ${Math.round(SAIL.wind.kn)} kn`,
+    `Compass ${pointName(mag)} (${Math.round(mag)}°) · ${SAIL.v.toFixed(1)} knots · wind from ${pointName(SAIL.wind.from)} at ${Math.round(SAIL.wind.kn)} knots`,
     `Day ${Math.floor(days) + 1} · ${Math.round(SAIL.dist)} nautical miles run · your reckoning ${fmtLat(SAIL.dr[0])} ${fmtLon(SAIL.dr[1])}` + (SAIL.show.truth ? ` · true ${fmtLat(SAIL.lat)} ${fmtLon(SAIL.lon)}` : '')];
   const a = Math.abs(angDiff(SAIL.hdg, SAIL.wind.from)); if (a < 64) l.push('Too close to the wind: the sails are luffing. Bear away.');
   if (SAIL.quad) l.push(quadLine());
