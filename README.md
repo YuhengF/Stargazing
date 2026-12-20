@@ -11,6 +11,7 @@ What it does, in brief:
 - **The real sky** for your place and time: 871,000 stars, the Milky Way, the planets, the Sun and the Moon, with names in English and Chinese.
 - **Realistic sky light:** moonlight, twilight, daylight and light pollution hide faint stars as they really do, using published models of sky brightness and human vision. Knobs let you turn moonlight and sunlight down.
 - **Your eyes adapt** to the dark over a few minutes, the way they do outdoors, so fainter stars fade in.
+- **Time-lapse:** play the sky between any two dates, from real time up to 100 years a second, and watch the planets wander or the pole drift with precession.
 - **A telescope** that zooms in on any part of the sky.
 - **A 3D Moon** built from NASA's lunar maps, with its real phase, libration and eclipses.
 - **Interstellar travel** through a 3D map of the stars, with an autopilot to any named star or planet.
@@ -32,12 +33,13 @@ All the screenshots below come from the desktop view of the page. In the headset
 6. [The solar system](#the-solar-system)
 7. [Sailing with Columbus, 1492](#sailing-with-columbus-1492)
 8. [Sky light and the faintest stars](#sky-light-and-the-faintest-stars)
-9. [Sound](#sound)
-10. [VR settings](#vr-settings)
-11. [Controls](#controls)
-12. [Files in this repo](#files-in-this-repo)
-13. [How it works](#how-it-works)
-14. [Data and credits](#data-and-credits)
+9. [Time-lapse](#time-lapse)
+10. [Sound](#sound)
+11. [VR settings](#vr-settings)
+12. [Controls](#controls)
+13. [Files in this repo](#files-in-this-repo)
+14. [How it works](#how-it-works)
+15. [Data and credits](#data-and-credits)
 
 ---
 
@@ -56,7 +58,7 @@ Open the same link in Chrome, Edge or Firefox. Drag to look around, scroll to zo
 
 ![The page on a computer, with the control bar along the bottom](docs/images/desktop.jpg)
 
-The bottom bar controls lines, ground, air glow, night eyes, sound, time (−1 h, now, +1 h, and time-lapse speeds), travel, sailing, zoom to the Moon, the next eclipse, brightness, sky light, your place, and the VR settings.
+The bottom bar controls lines, ground, air glow, night eyes, sound, time (−1 h, now, +1 h, and faster speeds), travel, sailing, zoom to the Moon, the next eclipse, brightness, the time-lapse, sky light, your place, and the VR settings.
 
 ---
 
@@ -69,7 +71,7 @@ The bottom bar controls lines, ground, air glow, night eyes, sound, time (−1 h
 - **Look-at labels:** whatever you look at gets a label with its name, Bayer designation and magnitude. Labels fade out when you look away, so the sky stays uncluttered.
 - **Ground and air glow:** a tree-lined horizon and a faint glow low in the sky. Turn either off to see the full sphere, below your feet too.
 - **Night eyes:** as on a real night out, the sky starts muted and fainter stars appear as your eyes adapt: a quick first phase, then a slow one, reaching full adaptation in about 15 minutes. Like real averted vision, the faintest stars show up best a little away from where you look directly. Turn this off to see everything at once.
-- **Time:** step an hour at a time, jump back to now, or run time-lapse at 1 min/s, 10 min/s or 1 h/s to watch the sky turn.
+- **Time:** step an hour at a time, jump back to now, or run faster at 1 min/s, 10 min/s or 1 h/s to watch the sky turn. For longer spans, use the [time-lapse](#time-lapse).
 - **Place:** defaults to Berkeley. Type any latitude and longitude, or press **Use my location**.
 
 ---
@@ -192,7 +194,7 @@ The page works out how bright the sky is in every direction, and from that which
 - **The air itself:** stars low in the sky are dimmed (extinction), so few stars show within a few degrees of the horizon.
 - **Your eyes:** fully dark-adapted eyes see about 2.5 magnitudes fainter than eyes fresh from a lit room. The very faintest stars vanish when you look straight at them and come back when you look slightly away, as with real averted vision.
 
-**Brightness and the magnitude scale.** The brightness slider works like keener or duller eyes. The small numbers above it show which magnitude would be the faintest you could see overhead at each position, and they move as the sky changes. One step on the scale is one magnitude. The centre notch is typical eyes, and the text beside the slider gives the faintest magnitude now and what is limiting it (moonlight, twilight, light pollution, or eyes still adapting). In VR the same scale appears on the panel whenever you change brightness with the right stick.
+**Brightness and the magnitude scale.** The brightness slider is your eyesight, from 20/40 to 20/10 (the Snellen-ratio term in Schaefer's program). The small numbers above it show which magnitude would be the faintest you could see overhead at each position, and they move as the sky changes. One step on the scale is one magnitude. The centre notch is typical eyes, and the text beside the slider gives the faintest magnitude now and what is limiting it (moonlight, twilight, light pollution, or eyes still adapting). In VR the same scale appears on the panel whenever you change brightness with the right stick.
 
 **Sky light knobs.** Open **Sky light** in the bottom bar:
 
@@ -206,12 +208,36 @@ In VR, hold **Y** (key **K** on a computer) to cycle between realistic, no moonl
 
 **Where the numbers come from:**
 
-- **Sky brightness:** Brad Schaefer's model (Schaefer 1998, *Sky & Telescope* 95(5), 57). It adds up natural airglow, twilight, daylight and moonlight, and the atmosphere's extinction.
-- **Moonlight:** the moonlight term is the model of [Krisciunas & Schaefer 1991](https://doi.org/10.1086/132921), which agreed with measured sky brightness to within about 8–23%.
-- **Faintest visible star:** [Schaefer 1990](https://doi.org/10.1086/132629) gives the faintest star you can see against a given sky brightness, with rods once dark-adapted and cones otherwise. For a typical observer under a typical sky it predicts magnitude 6.05 overhead, which matches the usual rule that the naked eye reaches about 6th magnitude.
+- **Sky brightness and the faintest star:** Brad Schaefer's program VISLIMIT.BAS, from "To the Visual Limits", *Sky & Telescope*, May 1998, p. 57 ([listing on S&T's BASIC programs page](https://skyandtelescope.org/astronomy-resources/basic-programs-from-sky-telescope/)). It adds up natural airglow, twilight, daylight and moonlight, with the atmosphere's extinction, then turns the sky brightness into the faintest visible star with Hecht's threshold law. The page uses the program's own V-band constants: rods below 1,500 nanolamberts and cones above, as in the program, with rods used only once your eyes are dark-adapted.
+- **Moonlight:** the program's moonlight term is the model of [Krisciunas & Schaefer 1991](https://doi.org/10.1086/132921), which agreed with measured sky brightness to within about 8–23%.
+- **The threshold law:** [Schaefer 1990](https://doi.org/10.1086/132629) describes it and tests it against 314 observed limiting magnitudes. For a typical observer under a typical sky it predicts magnitude 6.05 overhead, matching the usual rule that the naked eye reaches about 6th magnitude.
 - **Units:** [Garstang 1989](https://doi.org/10.1086/132436) converts between sky brightness in nanolamberts and magnitudes per square arcsecond.
 
 The extinction coefficient is 0.20 magnitudes per air mass on land (a good clear night) and 0.25 at sea.
+
+---
+
+## Time-lapse
+
+Open **Time-lapse** in the bottom bar to play the sky between two dates, looping, at any speed from real time up to **100 years per second**.
+
+- **From and To:** any dates between the year 1 and 9999. Or press a preset:
+  - **Tonight:** sunset to sunrise at your place, at 10 min/s
+  - **This year:** a year at 1 week/s
+  - **100 years:** a century at 1 year/s, with the stars held still
+  - **Pole drift to 9999:** 8,000 years at 100 years/s
+- **Speed:** a slider from real time to 100 years/s, marked at 1 min, 1 h, 1 day, 1 month, 1 year, 10 years and 100 years per second.
+- **Sky motion:** at high speed the daily turning of the sky becomes a blur, so you can choose what the sky does:
+  - **True clock:** the sky turns as it really does (best up to a few hours per second)
+  - **Same clock time each night:** you see the sky at the same time every night, so the seasons' constellations drift past
+  - **Stars held still:** the stars stay put and you watch the Sun, Moon and planets move against them, Mars looping backwards and Jupiter meeting Saturn
+  - **Auto** (the default) picks true clock up to 6 h/s, same clock time up to 2 years/s, and stars held still above that
+- **Dark sky while fast-forwarding** (on by default) stops the Sun and Moon lighting the sky above 6 h/s. Even with it off, the page never lets them flash the sky more than twice a second. Any body that would jump more than about 12° between frames is hidden.
+- **Position:** drag to scrub through the window. Loop and Play backwards do what they say.
+
+Over thousands of years the pole moves with precession: Polaris is the pole star now, the pole passes through Cepheus around the year 6000, and it heads towards Deneb by 9999. The stars' own motions through space are not modelled, so constellation shapes stay fixed.
+
+In VR, set the window up on the page first. Then **B** plays and pauses, and the right stick ↔ changes the speed. On a computer, **P** plays and pauses, and **,** and **.** halve and double the speed.
 
 ---
 
@@ -255,14 +281,14 @@ In VR, press **A** to show what the headset actually granted (resolution, refres
 | | Night sky | Travel | Sailing |
 |---|---|---|---|
 | **Left stick** | Turn the view · click: level it · hold: night eyes | Turn the view · click: level | Turn the view · click: level |
-| **Right stick ↔** | Step time | Cruise speed | Steer port / starboard |
+| **Right stick ↔** | Step time · during a time-lapse: its speed | Cruise speed | Steer port / starboard |
 | **Right stick ↕** | Brightness | Brightness | Brightness |
 | **Right-stick click** | | Warp effect | Skip to dusk / dawn |
 | **Right trigger** | Constellation lines | Fly where you point | Hold: quadrant (Polaris) |
 | **Left trigger** | Sound | Fly backwards | Sound |
 | **Grip** | Ground | 3D constellation lines | Constellation lines |
 | **A** | Panel and help · **hold: travel** | Hold: leave travel | |
-| **B** | Time speed · **hold: sail** | Big stars | Clock speed · hold: leave the ship |
+| **B** | Time speed (time-lapse: play/pause) · **hold: sail** | Big stars | Clock speed · hold: leave the ship |
 | **X** | Telescope on what you look at | Autopilot to what you look at | Chart |
 | **Y** | Air glow · hold: sky light presets | Home | Compass rose → true position → off |
 
@@ -277,6 +303,7 @@ Drag to look and scroll to zoom in every mode.
 | **M** zoom to Moon | **B** big stars · **V** warp | **R** compass rose · **P** true position |
 | **[ / ]** −1 h / +1 h · **0** now · **F** time speed | **[ / ]** slower / faster cruise | **J** skip to dusk/dawn · **F** clock speed |
 | **K** sky light presets | | |
+| **P** time-lapse play/pause · **, / .** slower / faster | | |
 | **− / +** brightness | **L** 3D lines | **H** hints · **L** lines · **S** sound · **N** night eyes |
 | **T** travel · **Y** sail | **T** leave travel | **Y** leave the ship |
 
@@ -327,7 +354,7 @@ The data files are base64 text rather than binary, so any static host can serve 
 | Planet maps, Earth day, cloud and night maps | [Solar System Scope](https://www.solarsystemscope.com/textures/) (KTX2 versions of the Earth maps from MustafaAljumayli's portfolio project) | CC BY 4.0 |
 | Coastlines and islands | [Natural Earth](https://www.naturalearthdata.com) | Public domain |
 | 1492 compass variation | after Goldsmith & Richardson (1992) | Published research |
-| Sky brightness and faintest visible stars | Schaefer (1998, *Sky & Telescope* 95(5), 57); [Krisciunas & Schaefer 1991](https://doi.org/10.1086/132921); [Schaefer 1990](https://doi.org/10.1086/132629); [Garstang 1989](https://doi.org/10.1086/132436) | Published research |
+| Sky brightness and faintest visible stars | Schaefer, VISLIMIT.BAS (*Sky & Telescope*, May 1998, p. 57); [Krisciunas & Schaefer 1991](https://doi.org/10.1086/132921); [Schaefer 1990](https://doi.org/10.1086/132629); [Garstang 1989](https://doi.org/10.1086/132436) | Published research |
 | Field cricket recording | Thatcher, Wikimedia Commons (`Field_cricket_Gryllus_pennsylvanicus.ogg`) | CC BY-SA 3.0 |
 | Field cricket recording | Baudewijn Odé, Wikimedia Commons (`Gryllus_campestris_-_sound.ogg`) | CC BY-SA 4.0 |
 | Surf recording | Luftrum, Wikimedia Commons (`Oceanwavescrushing.ogg`) | CC BY 3.0 |
