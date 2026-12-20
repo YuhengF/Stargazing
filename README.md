@@ -319,9 +319,15 @@ The same page can run on a Windows PC with the Quest connected by Link. The PC's
 1. Install the **Meta Horizon Link** app on the PC, sign in and pair the Quest.
 2. In the app, go to **Settings > General** and next to **OpenXR Runtime** choose **Set Meta Horizon Link as active**. Chrome talks to headsets through OpenXR.
 3. Plug in the cable and turn on Link from the headset's Quick Settings.
-4. On the PC, open Chrome or Edge, go to the page, open **VR settings**, set **Detail level** to **PC**, wait for the Gaia stars to load, and press **Enter VR**.
+4. On the PC, open **Microsoft Edge** (see below about Chrome), go to the page, open **VR settings**, set **Detail level** to **PC**, wait for the Gaia stars to load, and press **Enter VR**.
 
-**If Enter VR doesn't appear** (the button says "No headset found yet"), work down this list. The page keeps checking every few seconds, so you don't need to reload it after each step.
+**Use Edge rather than Chrome.** On a laptop with an RTX 3070, Windows 11 and Meta Horizon Link, Chrome 159 refused every VR session over Link with "The specified session configuration is not supported", even the official WebXR sample, with every switch below set and Link's settings correct. Edge, which is built on the same engine, entered VR straight away with the shortcut:
+
+`"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --user-data-dir=C:\EdgeVR --force-webxr-runtime=openxr --no-sandbox https://yuhengf.github.io/Stargazing/page_test.html`
+
+Try it without `--no-sandbox` too: if VR still starts (perhaps after a delay of up to a minute), leave that switch off, since it turns off the browser's main security protection.
+
+**If Enter VR doesn't appear or doesn't start** (the button says "No headset found yet", or VR fails with an error), first try Edge as above, then work down this list. The page keeps checking every few seconds, so you don't need to reload it after each step.
 
 1. **Link has to be running.** In the headset you should see Link's own grey home, not the Quest's usual home. If the Link app on the PC doesn't list the headset as connected, fix that first (cable, or Air Link turned on in Quick Settings).
 2. **Let Chrome use the headset.** In the Link app on the PC, under **Settings > General**, turn on **Unknown sources** (Chrome isn't a Meta Store app) and check that **OpenXR Runtime** says Meta Horizon Link is active.
