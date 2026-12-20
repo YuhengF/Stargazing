@@ -74,7 +74,7 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
 .pop summary{display:flex;align-items:center;list-style:none}
 .pop summary::-webkit-details-marker{display:none}
 .pop[open] summary{border-color:rgba(255,196,107,.6)}
-.pop form{position:absolute;bottom:56px;right:0;width:min(340px,calc(100vw - 32px));display:grid;gap:10px;padding:16px;border-radius:16px;background:#0a0f1f;border:1px solid var(--edge);box-shadow:0 12px 40px rgba(0,0,0,.6)}
+.pop form{position:absolute;bottom:56px;right:0;width:min(340px,calc(100vw - 32px));max-height:calc(100vh - var(--barH,76px) - 84px);overflow-y:auto;overscroll-behavior:contain;display:grid;gap:10px;padding:16px;border-radius:16px;background:#0a0f1f;border:1px solid var(--edge);box-shadow:0 12px 40px rgba(0,0,0,.6)}
 .pop label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 .pop input{min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--edge);background:rgba(255,255,255,.05)}
 #bar .pop select{width:100%;border-radius:10px;font-size:16px;color:var(--ink)}
@@ -532,15 +532,23 @@ void main(){
   float gx = dot(d, vec3(-0.0548755604, -0.8734370902, -0.4838350155));
   float gy = dot(d, vec3( 0.4941094279, -0.4448296300,  0.7469822445));
   float gz = dot(d, vec3(-0.8676661490, -0.1980763734,  0.4559837762));
-  float b = asin(clamp(gz, -1.0, 1.0)), l = atan(gy, gx);
-  float n = fbm(d * 6.0), n2 = fbm(d * 19.0 + 7.0);
-  float band = exp(-pow(b / (0.15 + 0.07 * n), 2.0));
-  float lf = 0.4 + 0.6 * exp(-pow(l / 1.3, 2.0)) + 0.35 * exp(-pow((l - 1.36) / 0.35, 2.0)) + 0.25 * exp(-pow((l + 1.27) / 0.4, 2.0));
-  float bulge = 0.9 * exp(-(l * l / 0.09 + b * b / 0.04));
-  float rift = 1.0 - 0.75 * exp(-pow((b - 0.015 - 0.02 * sin(l * 3.0)) / 0.04, 2.0))
-               * smoothstep(-0.45, -0.15, l) * smoothstep(1.55, 1.2, l) * (0.6 + 0.4 * n2);
-  float v = (band * lf * (0.5 + 0.8 * n * n2 * 1.6) + bulge * (0.6 + 0.6 * n2)) * rift;
-  gl_FragColor = vec4(vec3(clamp(v * 0.65, 0.0, 1.0)), 1.0);
+  float b = asin(clamp(gz, -1.0, 1.0)), l = atan(gy, gx);              // galactic latitude and longitude, radians (l in -pi..pi)
+  float n = fbm(d * 6.0), n2 = fbm(d * 19.0 + 7.0), n3 = fbm(d * 52.0 + 3.0);   // big clouds, knots, fine star grain
+  float band = exp(-pow(b / (0.13 + 0.07 * n), 2.0));
+  float lf = 0.38 + 0.62 * exp(-pow(l / 1.25, 2.0)) + 0.35 * exp(-pow((l - 1.36) / 0.35, 2.0)) + 0.25 * exp(-pow((l + 1.27) / 0.4, 2.0));
+  float bulge = 1.05 * exp(-(l * l / 0.085 + b * b / 0.034));
+  // the bright star clouds: Sagittarius and Scutum, Cygnus, Carina, Norma
+  float clouds = 0.75 * exp(-(pow((l - 0.10) / 0.11, 2.0) + pow((b + 0.07) / 0.055, 2.0))) + 0.6 * exp(-(pow((l - 0.47) / 0.08, 2.0) + pow((b + 0.05) / 0.045, 2.0)))
+               + 0.45 * exp(-(pow((l - 1.31) / 0.16, 2.0) + pow(b / 0.06, 2.0))) + 0.45 * exp(-(pow((l + 1.33) / 0.13, 2.0) + pow((b + 0.02) / 0.06, 2.0)))
+               + 0.3 * exp(-(pow((l + 0.52) / 0.14, 2.0) + pow((b + 0.01) / 0.05, 2.0)));
+  // dark dust: the Great Rift from Cygnus to Sagittarius, a thin lane along the plane, the Coalsack, the Pipe in Ophiuchus
+  float rift = 1.0 - 0.85 * exp(-pow((b - 0.015 - 0.02 * sin(l * 3.0)) / 0.045, 2.0)) * smoothstep(-0.45, -0.15, l) * smoothstep(1.55, 1.2, l) * (0.55 + 0.45 * n2);
+  float lane = 1.0 - 0.45 * exp(-pow((b + 0.004 * sin(l * 7.0)) / (0.018 + 0.01 * n2), 2.0)) * (0.4 + 0.6 * n3);
+  float coal = 1.0 - 0.8 * exp(-(pow((l + 1.03) / 0.05, 2.0) + pow((b + 0.017) / 0.045, 2.0)));
+  float pipe = 1.0 - 0.6 * exp(-(pow((l - 0.06) / 0.05, 2.0) + pow((b - 0.085) / 0.03, 2.0))) - 0.4 * exp(-(pow((l - 0.0) / 0.12, 2.0) + pow((b - 0.12) / 0.025, 2.0)));
+  float v = (band * lf * (0.42 + 0.95 * n * n2 * 1.6) * (0.72 + 0.56 * n3) + bulge * (0.6 + 0.6 * n2) + clouds * (0.5 + 0.9 * n3)) * rift * lane * coal * max(pipe, 0.2);
+  vec3 col = mix(vec3(0.82, 0.87, 1.0), vec3(1.0, 0.90, 0.76), clamp(exp(-l * l / 0.5) * 1.15 * (0.6 + 0.4 * band), 0.0, 1.0));   // warmer towards the centre
+  gl_FragColor = vec4(col * clamp(pow(v * 0.66, 1.12), 0.0, 1.0), 1.0);
 }`;
 const mwRT = new THREE.WebGLRenderTarget(2048, 1024, { depthBuffer: false, generateMipmaps: false,
   minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
@@ -559,7 +567,7 @@ const dome = new THREE.Mesh(new THREE.SphereGeometry(900, 64, 32), new THREE.Sha
     float h2(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main(){ vec3 d = normalize(vPos);
       vec2 uv = vec2(fract(atan(d.y, d.x) / 6.2831853), asin(clamp(d.z, -1.0, 1.0)) / 3.1415927 + 0.5);
-      vec3 c = vec3(0.72, 0.78, 1.0) * texture2D(uTex, uv).r * uMW + (h2(gl_FragCoord.xy) - 0.5) / 255.0;
+      vec3 t = texture2D(uTex, uv).rgb; vec3 c = mix(vec3(dot(t, vec3(0.33))), t, 0.55) * vec3(0.86, 0.92, 1.04) * uMW + (h2(gl_FragCoord.xy) - 0.5) / 255.0;   // night vision mutes the colour
       gl_FragColor = vec4(max(c, 0.0), 1.0); }`
 }));
 dome.renderOrder = -1; dome.frustumCulled = false;
@@ -805,11 +813,16 @@ function spriteFrom(cnv, heightDeg, dist, opts = {}) {
 const label = spriteFrom(textCanvas([[' ', 40, 600, '#fff']]), 2, 150, { depthTest: false });
 // Label images are drawn and uploaded ahead of time; looking at a new star only swaps which one is shown.
 const labelCache = new Map(), LABEL_MAX = 96;   // least-recently-used, so graphics memory stays small (~27 MB)
+function wrapSub(sub, max = 30) {                // the description in short lines, broken at its ' · ' parts
+  const parts = String(sub || '').split(' · '), out = []; let cur = '';
+  for (const p of parts) { if (cur && (cur + ' · ' + p).length > max) { out.push(cur); cur = p; } else cur = cur ? cur + ' · ' + p : p; }
+  if (cur) out.push(cur); return out.length ? out : [''];
+}
 function labelEntry(t) {
   let e = labelCache.get(t.name);
   if (e && e.sub === t.sub) { labelCache.delete(t.name); labelCache.set(t.name, e); return e; }
   if (e) { labelCache.delete(t.name); if (label.material.map !== e.tex) e.tex.dispose(); }
-  const cnv = textCanvas([[t.name, 42, 600, '#f6f2e8'], [t.sub, 32, 500, '#b4c1e0']], 10);
+  const cnv = textCanvas([[t.name, 42, 600, '#f6f2e8'], ...wrapSub(t.sub).map(l => [l, 32, 500, '#b4c1e0'])], 10);
   e = { sub: t.sub, tex: textTex(cnv), aspect: cnv.width / cnv.height };
   labelCache.set(t.name, e);
   for (const [k, v] of labelCache) {             // evict the oldest, never the one on screen
@@ -876,9 +889,9 @@ const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.7422), new THREE.MeshB
 hud.renderOrder = 10; hud.visible = false; scene.add(hud);
 let hudUntil = 0, helpUntil = 0, hudKey = '', hudDrawT = 0;
 const SAIL_HELP = ['Right stick ↔ steer (port/starboard) · ↕ brightness · hold right trigger: quadrant', 'X: chart · Y: compass rose / true position · B: clock speed · R-click: skip to dusk/dawn',
-  'Left stick: turn the view (click to level) · Grip: constellation lines · hold B: leave the ship'];
-const HELP = ['Right trigger: lines · Grip: ground · Right stick ↔ time ↕ brightness', 'A: panel · hold A: interstellar travel · hold B: sail with Columbus, 1492',
-  'X: telescope on what you look at · left stick aims · right stick ↕ zooms', 'Left stick: turn the view · click: level it · hold: night eyes', 'Left trigger: sound · Y: air glow · hold Y: sky light presets', 'Time-lapse (set up on the page): B play/pause · right stick ↔ speed'];
+  'Left stick: turn the view (click to level) · Grip: constellation lines · hold B: leave the ship · hold A: settings menu'];
+const HELP = ['Right trigger: lines · Grip: ground · Right stick ↔ time ↕ brightness', 'A: this panel · hold A: settings menu · hold Y: interstellar travel · hold B: sail with Columbus',
+  'X: telescope on what you look at · left stick aims · right stick ↕ zooms', 'Left stick: turn the view · click: level it · hold: night eyes', 'Left trigger: sound · Y: air glow', 'Time-lapse and sky light: in the settings menu (hold A) · B plays/pauses a time-lapse'];
 const adaptLine = () => S.adapt && adaptF < 0.97 ? `Eyes adapting to the dark · ${Math.round(adaptF * 100)}%` : '';
 function drawHud(now) {
   const help = now < helpUntil, rows = SAIL.on ? sailLines().map((l, i) => [l, i ? 30 : 38, i ? 500 : 600, i ? (i > 2 ? '#ffc46b' : '#aab6d2') : '#eef1f8'])
@@ -929,6 +942,21 @@ function drawAnimBar(x, x0, y0, w, h) {        // the time-lapse window as a bar
   x.font = `500 ${Math.round(h * 0.6)}px ${FONT}`; x.fillStyle = '#aab6d2'; x.textBaseline = 'top';
   x.textAlign = 'left'; x.fillText(lab(ANIM.a), x0, yb + 14); x.textAlign = 'right'; x.fillText(lab(ANIM.b), x0 + w, yb + 14); x.textAlign = 'left';
 }
+// one short line for a switch (lines on, sound off...) instead of the whole panel
+const flashC = document.createElement('canvas'); flashC.width = 768; flashC.height = 72;
+const flashTex = new THREE.CanvasTexture(flashC); flashTex.minFilter = THREE.LinearFilter; flashTex.generateMipmaps = false;
+const flashM = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.058), new THREE.MeshBasicMaterial({ map: flashTex, transparent: true, depthTest: false, depthWrite: false }));
+flashM.renderOrder = 10; flashM.visible = false; scene.add(flashM);
+let flashUntil = 0;
+function flash(text, sec = 1.6) {
+  const x = flashC.getContext('2d'); x.clearRect(0, 0, 768, 72); x.font = `600 32px ${FONT}`;
+  const tw = x.measureText(text).width, w = Math.min(760, tw + 56); if (tw > 704) x.font = `600 ${Math.floor(32 * 704 / tw)}px ${FONT}`;
+  x.fillStyle = 'rgba(7,11,24,.86)'; x.beginPath(); x.roundRect((768 - w) / 2, 4, w, 64, 22); x.fill();
+  x.fillStyle = '#eef1f8'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 384, 37); x.textAlign = 'left';
+  flashTex.needsUpdate = true; flashUntil = performance.now() + sec * 1000;
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+  flashM.position.copy(camera.position).addScaledVector(f, 1.4).addScaledVector(u, -0.34); flashM.up.copy(u); flashM.lookAt(camera.position);
+}
 function placeHud() {                            // just below where you're looking, even straight up while lying down
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
   const u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
@@ -943,6 +971,127 @@ function showHud(sec, help) {
   if (help) helpUntil = now + sec * 1000;
 }
 
+// ---------- settings menu inside the headset: point with the right controller, pull the trigger ----------
+const menuC = document.createElement('canvas'); menuC.width = 1024; menuC.height = 980;
+const menuTex = new THREE.CanvasTexture(menuC); menuTex.minFilter = THREE.LinearFilter; menuTex.generateMipmaps = false;
+const MENU_W = 1.0, MENU_H = MENU_W * 980 / 1024;
+const menuM = new THREE.Mesh(new THREE.PlaneGeometry(MENU_W, MENU_H), new THREE.MeshBasicMaterial({ map: menuTex, transparent: true, depthTest: false, depthWrite: false }));
+menuM.renderOrder = 11; menuM.visible = false; scene.add(menuM);
+const rayLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.8, depthTest: false }));
+rayLine.renderOrder = 12; rayLine.visible = false; rayLine.frustumCulled = false; scene.add(rayLine);
+const rayDot = new THREE.Mesh(new THREE.CircleGeometry(0.008, 20), new THREE.MeshBasicMaterial({ color: 0xffc46b, depthTest: false }));
+rayDot.renderOrder = 13; rayDot.visible = false; scene.add(rayDot);
+const MENU = { open: false, hover: -1, rects: [], key: '', drawT: 0 };
+const onOff = v => v ? 'on' : 'off';
+const LP_NAMES = { none: 'none', rural: 'rural', suburban: 'suburban', urban: 'bright suburb', city: 'city centre' };
+async function travelTo(name) {
+  if (SAIL.on) { flash('Leave the ship first (hold B)'); return; }
+  if (!TR.on) await setTravel(true);
+  if (!TR.on) return;
+  if (name === 'above') { flyToPoint(GAL_ABOVE, 'Above the Milky Way'); return; }
+  const t = TR.targets.find(t => t.name.startsWith(name)); if (t) flyTo(t);
+}
+function alignNorth() {                           // 'north is the way I'm facing': for after the headset has been recentred
+  if (SAIL.on) { flash('At sea, the ship’s heading sets the directions'); return; }
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  if (Math.hypot(f.x, f.z) < 0.25) { flash('Face the horizon, then choose this'); return; }
+  S.yaw = ((Math.atan2(-f.x, -f.z) / D2R) + 360) % 360; flash('North is now straight ahead', 2.2);
+}
+function menuSections() {
+  const tl = !TR.on && !SAIL.on, trv = !SAIL.on;
+  return [
+    ['Time-lapse', [
+      [[ANIM.playing ? '❚❚ Pause' : '▶ Play', () => animPlay(!ANIM.playing, true), tl], ['− Slower', () => { setAnimRate(ANIM.speed / 2); if (!ANIM.active) animPlay(false, true); }, tl],
+       [fmtRate(ANIM.speed), null, tl], ['+ Faster', () => { setAnimRate(ANIM.speed * 2); if (!ANIM.active) animPlay(false, true); }, tl], ['■ Stop', () => animStop(), tl && ANIM.active]],
+      [['Tonight', () => $('animForm').querySelector('[data-p=tonight]').click(), tl], ['This year', () => $('animForm').querySelector('[data-p=year]').click(), tl],
+       ['100 years', () => $('animForm').querySelector('[data-p=century]').click(), tl], ['Pole drift', () => $('animForm').querySelector('[data-p=pole]').click(), tl]],
+      [['Sky motion: ' + (ANIM.mode === 'auto' ? 'auto (' + MODE_NAME[animMode()] + ')' : MODE_NAME[ANIM.mode]), () => { const m = ['auto', 'clock', 'night', 'fixed']; ANIM.mode = m[(m.indexOf(ANIM.mode) + 1) % 4]; $('aMode').value = ANIM.mode; animUI(true); saveAnim(); }, tl],
+       ['Loop: ' + onOff(ANIM.loop), () => { ANIM.loop = !ANIM.loop; $('aLoop').checked = ANIM.loop; saveAnim(); }, tl], ['Backwards: ' + onOff(ANIM.back), () => { ANIM.back = !ANIM.back; $('aBack').checked = ANIM.back; saveAnim(); }, tl]]]],
+    ['Sky light', [
+      [['Moonlight: ' + onOff(SKY.moon > 0), () => { SKY.moon = SKY.moon > 0 ? 0 : 1; applySky(); }, !SAIL.on], ['Twilight & daylight: ' + onOff(SKY.sun > 0), () => { SKY.sun = SKY.sun > 0 ? 0 : 1; applySky(); }, !SAIL.on]],
+      [['Light pollution: ' + LP_NAMES[SKY.lp], () => { const k = Object.keys(LP_SQM); SKY.lp = k[(k.indexOf(SKY.lp) + 1) % k.length]; applySky(); }, !SAIL.on]]]],
+    ['View', [
+      [['Set north to where I face', alignNorth, !SAIL.on], ['Night eyes: ' + onOff(S.adapt), () => setToggle('adapt', !S.adapt), true]],
+      [['Lines: ' + onOff(S.lines), () => setToggle('lines', !S.lines), true], ['Ground: ' + onOff(S.ground), () => setToggle('ground', !S.ground), !TR.on && !SAIL.on], ['Sound: ' + onOff(S.sound), () => setToggle('sound', !S.sound), true]]]],
+    ['Travel', [
+      [['Galactic centre', () => travelTo('Galactic centre'), trv], ['Above the Milky Way', () => travelTo('above'), trv], ['Large Magellanic Cloud', () => travelTo('Large Magellanic'), trv]],
+      [['Andromeda', () => travelTo('Andromeda'), trv], [TR.on ? (TR.atHome ? 'Land at home' : 'Fly home') : 'Start travelling', () => TR.on ? goHome() : setTravel(true), trv], ['Leave travel', () => setTravel(false), TR.on]]]],
+  ];
+}
+function drawMenu(force) {
+  const secs = menuSections(), x = menuC.getContext('2d');
+  const key = JSON.stringify(secs.map(s => s[1].map(r => r.map(b => [b[0], b[2]])))) + MENU.hover;
+  if (key === MENU.key && !force) return; MENU.key = key;
+  x.clearRect(0, 0, 1024, 980);
+  x.fillStyle = 'rgba(8,12,26,.93)'; x.beginPath(); x.roundRect(4, 4, 1016, 972, 30); x.fill();
+  x.strokeStyle = 'rgba(255,196,107,.35)'; x.lineWidth = 2; x.stroke();
+  x.textBaseline = 'middle'; x.font = `600 40px ${FONT}`; x.fillStyle = '#eef1f8'; x.fillText('Settings', 36, 46);
+  x.font = `500 22px ${FONT}`; x.fillStyle = '#aab6d2'; x.fillText('point with the right controller · trigger to choose · B or A to close', 230, 48);
+  MENU.rects = []; let y = 96;
+  for (const [title, rows] of secs) {
+    x.font = `600 26px ${FONT}`; x.fillStyle = '#ffc46b'; x.fillText(title, 36, y + 14); y += 36;
+    for (const row of rows) {
+      let bx = 36; x.font = `500 26px ${FONT}`;
+      const widths = row.map(b => Math.max(120, x.measureText(b[0]).width + 40)), total = widths.reduce((a, w) => a + w, 0) + 12 * (row.length - 1);
+      const scale = total > 952 ? 952 / total : 1;
+      row.forEach((b, i) => {
+        const w = widths[i] * scale, h = 58, idx = MENU.rects.length, act = b[1] && b[2];
+        MENU.rects.push({ x: bx, y, w, h, act: act ? b[1] : null });
+        if (b[1]) { x.fillStyle = idx === MENU.hover && act ? 'rgba(255,196,107,.32)' : act ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.03)';
+          x.beginPath(); x.roundRect(bx, y, w, h, 14); x.fill(); x.strokeStyle = idx === MENU.hover && act ? '#ffc46b' : 'rgba(255,255,255,.14)'; x.lineWidth = 2; x.stroke(); }
+        x.fillStyle = !b[2] ? 'rgba(200,210,235,.35)' : / on$/.test(b[0]) ? '#ffd38a' : b[1] ? '#eef1f8' : '#9fd8f0';
+        x.textAlign = 'center'; x.fillText(b[0], bx + w / 2, y + h / 2 + 1, w - 16); x.textAlign = 'left';
+        bx += w + 12 * scale;
+      });
+      y += 70;
+    }
+    y += 10;
+  }
+  menuTex.needsUpdate = true;
+}
+function openMenu(on) {
+  MENU.open = on; MENU.hover = -1; menuM.visible = on; rayLine.visible = rayDot.visible = false;
+  if (on) {
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+    menuM.position.copy(camera.position).addScaledVector(f, 1.15).addScaledVector(u, -0.08); menuM.quaternion.copy(camera.quaternion);
+    hudUntil = helpUntil = 0; drawMenu(true);
+  }
+}
+const mRay = new THREE.Ray(), mPlane = new THREE.Plane(), mHit = new THREE.Vector3(), mQ = new THREE.Quaternion(), mN = new THREE.Vector3();
+let mA = 0; const swallow = new Set();          // buttons that closed the menu: ignored until they are let go
+function menuInput(src, gp, hand, frame, now) {
+  const press = i => { const k = 'm' + hand + i, p = !!gp.buttons[i]?.pressed, e = p && !prevBtn[k]; prevBtn[k] = p; return e; };
+  if (hand === 'left') return;
+  const a = !!gp.buttons[4]?.pressed;
+  if (!a && aDown) aDown = 0;                     // the release of the hold that opened the menu
+  else if (press(4) && !aDown) { swallow.add('right4'); openMenu(false); return; }
+  if (press(5)) { swallow.add('right5'); openMenu(false); return; }
+  const pose = frame && frame.getPose(src.targetRaySpace, renderer.xr.getReferenceSpace());
+  if (!pose) return;
+  const o = pose.transform.position, q = pose.transform.orientation;
+  mQ.set(q.x, q.y, q.z, q.w); mRay.origin.set(o.x, o.y, o.z); mRay.direction.set(0, 0, -1).applyQuaternion(mQ);
+  mN.set(0, 0, 1).applyQuaternion(menuM.quaternion); mPlane.setFromNormalAndCoplanarPoint(mN, menuM.position);
+  let hover = -1, end = mRay.at(3, new THREE.Vector3());
+  if (mRay.intersectPlane(mPlane, mHit)) {
+    const lp = menuM.worldToLocal(mHit.clone()), cx = (lp.x / MENU_W + 0.5) * 1024, cy = (0.5 - lp.y / MENU_H) * 980;
+    if (cx >= 0 && cx <= 1024 && cy >= 0 && cy <= 980) {
+      end = mHit.clone(); rayDot.position.copy(mHit).addScaledVector(mN, 0.002); rayDot.quaternion.copy(menuM.quaternion); rayDot.visible = true;
+      hover = MENU.rects.findIndex(r => r.act && cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h);
+    } else rayDot.visible = false;
+  } else rayDot.visible = false;
+  const pos = rayLine.geometry.attributes.position; pos.setXYZ(0, o.x, o.y, o.z); pos.setXYZ(1, end.x, end.y, end.z); pos.needsUpdate = true; rayLine.visible = true;
+  if (hover !== MENU.hover) { MENU.hover = hover; drawMenu(); }
+  if (press(0) && hover >= 0) { MENU.rects[hover].act(); setTimeout(() => drawMenu(true), 60); }
+  if (now - MENU.drawT > 300) { MENU.drawT = now; drawMenu(); }   // labels that change by themselves (the time-lapse speed)
+}
+// recentring the headset turns its idea of 'forward': keep the sky where it was when the browser says by how much
+function onRefReset(e) {
+  if (SAIL.on) return;
+  const tf = e && e.transform;
+  if (tf) { const q = tf.orientation, yaw = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.x * q.x + q.y * q.y)); S.yaw = ((S.yaw - yaw / D2R) % 360 + 360) % 360; flash('Headset recentred · the sky stays where it was', 2.5); }
+  else flash('Headset recentred · to put north back: hold A → Set north', 3.5);
+}
+
 // ---------- time & status ----------
 const simMs = () => Date.now() + S.offset;
 function fmtOffset(ms) {
@@ -953,7 +1102,7 @@ function fmtOffset(ms) {
   return sign + (d ? d + ' d ' : '') + (d || h ? h + ' h ' : '') + (d ? '' : m + ' min');
 }
 const SPEEDS = [1, 60, 600, 3600], SPEED_NAME = { 1: 'real time', 60: '1 min/s', 600: '10 min/s', 3600: '1 h/s' };
-function cycleSpeed() { S.speed = SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length]; $('speed').value = String(S.speed); showHud(2.5); }
+function cycleSpeed() { S.speed = SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length]; $('speed').value = String(S.speed); flash('Time: ' + SPEED_NAME[S.speed]); }
 const statusTime = (hud) => {
   const d = new Date(simMs());
   if (animOn()) {
@@ -976,8 +1125,9 @@ function updateDom() {
 
 // ---------- toggles ----------
 const btn = { lines: $('bLines'), ground: $('bGround'), air: $('bAir'), adapt: $('bAdapt'), sound: $('bSound') };
+const TOG_NAME = { lines: 'Constellation lines', ground: 'Ground', air: 'Air glow', adapt: 'Night eyes', sound: 'Sound' };
 function setToggle(k, v) {
-  S[k] = v; btn[k].setAttribute('aria-pressed', v);
+  const was = S[k]; S[k] = v; btn[k].setAttribute('aria-pressed', v);
   lines.visible = conNames.visible = S.lines && !TR.on;   // (also used at sea)
   if (TR.lineObj) TR.lineObj.visible = S.lines && TR.on;
   ground.visible = horizon.visible = S.ground && !TR.on && !SAIL.on;
@@ -985,7 +1135,7 @@ function setToggle(k, v) {
   airU.uOn.value = S.air ? 1 : 0;
   if (k === 'adapt' && v) adaptT = 0;          // turning night eyes on starts the 15-minute adaptation again
   if (k === 'sound') setSound(v);
-  showHud(2.5);
+  if (was !== v) flash(TOG_NAME[k] + (v ? ' on' : ' off'));
 }
 
 // ---------- sound: field recordings (streamed from Wikimedia Commons) mixed with live layers that follow the scene ----------
@@ -1045,10 +1195,7 @@ function audioInit() {
   AUD.wh1 = filt('bandpass', 820, 24); AUD.wh2 = filt('bandpass', 1260, 30);
   L.whistle = layer(loopSrc(AUD.white), [AUD.wh1], aloft.in); L.whistle2 = layer(loopSrc(AUD.white, 1.07), [AUD.wh2], aloft.in);
   L.flap = layer(loopSrc(AUD.white, 0.8), [filt('lowpass', 1400)], aloft.in);
-  // deep space: two detuned low tones under a slowly moving filter, and air rush that rises with speed
-  const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(); o1.type = o2.type = 'sawtooth'; o1.frequency.value = 55; o2.frequency.value = 82.7; o1.start(); o2.start();
-  AUD.droneF = filt('lowpass', 180, 2); const dm = ctx.createGain(); o1.connect(dm); o2.connect(dm); L.drone = layer(dm, [AUD.droneF], mix);
-  L.rush = layer(loopSrc(AUD.white), [filt('bandpass', 600, 0.4)], mix);
+  spaceSoundInit(ctx, mix);
   // surf on the nearest coast and terns (positioned each frame)
   AUD.surfP = positional(0, 0, -500, 60); AUD.birdP = positional(0, 30, -60, 15);
   for (const s of [AUD.surfP, AUD.birdP]) s.in.connect(rev);
@@ -1096,6 +1243,71 @@ function ternCall() {                                     // a tern's harsh "kee
   e.gain.setValueAtTime(0, t0); e.gain.linearRampToValueAtTime(0.16, t0 + 0.03); e.gain.exponentialRampToValueAtTime(0.001, t0 + 0.36);
   o.connect(filt('bandpass', 3000, 1.2)).connect(e).connect(AUD.birdP.in); o.start(t0); m.start(t0); o.stop(t0 + 0.4); m.stop(t0 + 0.4);
 }
+// ---- the sound of travel: a pad that changes with how far you are from the Sun, a rush that rises with speed,
+// a voice for each world you pass close to, and the deep roar of a star you fly near. All quiet, all slowly moving.
+const PAD_ANCHORS = [   // log10(distance from the Sun in parsecs) → chord (Hz), weights, filter
+  [-4.8, [110, 164.81, 220, 277.18, 329.63, 440], [1, .8, .7, .45, .35, .15], 1100],      // among the planets: warm A major
+  [-2.8, [110, 164.81, 220, 246.94, 329.63, 493.88], [1, .8, .6, .4, .3, .2], 800],       // the outer system: open, suspended
+  [-0.5, [73.42, 110, 146.83, 220, 329.63, 659.26], [.9, .8, .55, .4, .25, .18], 650],    // between the stars: sparse and airy
+  [2.6, [73.42, 110, 146.83, 220, 329.63, 659.26], [.9, .8, .55, .4, .25, .18], 650],
+  [3.7, [55, 82.41, 110, 164.81, 880, 1318.5], [1, .75, .6, .35, .22, .15], 1600]];       // out among the galaxies: vast, with a high shimmer
+const PAD_BASE = [0.026, 0.019, 0.015, 0.011, 0.008, 0.006];
+const VOICES = {   // name: tones [Hz, wave, weight], optional noise [band Hz, Q, weight], a slow sweep of that band, tremolo rate, filter
+  Mercury: { tones: [[659.25, 'triangle', 1], [987.77, 'sine', 0.5]], trem: 6.5, lp: 3000 },
+  Venus: { tones: [[87.31, 'sawtooth', 1], [87.9, 'sawtooth', 0.8], [130.81, 'triangle', 0.5]], trem: 0.3, lp: 420 },
+  Earth: { tones: [[196, 'sine', 1], [293.66, 'sine', 0.7], [493.88, 'sine', 0.35], [587.33, 'sine', 0.2]], trem: 0.18, lp: 2200 },
+  Moon: { tones: [[440, 'sine', 0.45]], noise: [1800, 2, 0.35], trem: 0.1, lp: 3000 },
+  Mars: { tones: [[130.81, 'triangle', 0.8], [131.6, 'triangle', 0.6]], noise: [320, 0.9, 1], trem: 0.12, lp: 900 },
+  Jupiter: { tones: [[73.42, 'sawtooth', 1], [110, 'triangle', 0.6]], noise: [700, 3, 0.8], sweep: [350, 1300, 0.07], trem: 0.08, lp: 380 },
+  Saturn: { tones: [[493.88, 'sine', 0.6], [739.99, 'sine', 0.45], [1244.51, 'sine', 0.3], [246.94, 'triangle', 0.5]], bell: true, lp: 4000 },
+  Uranus: { tones: [[880, 'sine', 0.5], [1318.51, 'sine', 0.35], [882.2, 'sine', 0.4]], trem: 0.25, lp: 5000 },
+  Neptune: { tones: [[130.81, 'sine', 0.8], [196, 'sine', 0.5]], noise: [650, 1.2, 0.7], sweep: [400, 1000, 0.05], trem: 0.1, lp: 1200 } };
+function spaceSoundInit(ctx, mix) {
+  const L = AUD.L, lfo = (f, depth, dest) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.value = depth; o.connect(g).connect(dest); o.start(); return g; };
+  const bus = AUD.spBus = ctx.createGain(); bus.gain.value = 0; bus.connect(mix); const wet = ctx.createGain(); wet.gain.value = 0.9; bus.connect(wet).connect(AUD.rev);
+  AUD.padF = filt('lowpass', 900, 0.4); AUD.padF.connect(bus); lfo(0.045, 240, AUD.padF.frequency);
+  AUD.pad = PAD_BASE.map((b, i) => { const o = ctx.createOscillator(); o.type = i < 2 ? 'triangle' : 'sine'; o.frequency.value = 110; o.start();
+    const g = ctx.createGain(); g.gain.value = 0; o.connect(g).connect(AUD.padF); const tg = lfo(0.05 + 0.037 * i, 0, g.gain); return { o, g, tg }; });   // each voice breathes at its own pace
+  AUD.rushF = filt('bandpass', 400, 0.8); const rp = ctx.createStereoPanner(); L.srush = layer(loopSrc(AUD.white), [AUD.rushF, rp], bus); lfo(0.13, 0.55, rp.pan);
+  const shim = ctx.createGain(); shim.gain.value = 0.33; for (const f of [1318.5, 1322.4, 1975.5]) { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(shim); o.start(); }
+  L.shim = layer(shim, [filt('highpass', 900)], bus); lfo(0.4, 0.1, shim.gain);
+  AUD.starF = filt('lowpass', 140, 0.8); L.star = layer(loopSrc(AUD.brown, 0.7), [AUD.starF], bus);
+  AUD.starO = ctx.createOscillator(); AUD.starO.frequency.value = 55; AUD.starO.start(); L.starTone = layer(AUD.starO, [filt('lowpass', 300)], bus);
+  AUD.voice = {};
+  for (const [name, v] of Object.entries(VOICES)) {
+    const out = ctx.createGain(); out.gain.value = 0; out.connect(bus); const lp = filt('lowpass', v.lp, 0.5); lp.connect(out);
+    const sum = ctx.createGain(); sum.gain.value = 1; sum.connect(lp);
+    if (v.trem) lfo(v.trem, 0.25, sum.gain);
+    for (const [f, type, w] of v.tones) { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.start(); const g = ctx.createGain(); g.gain.value = w * (v.bell ? 0.55 : 1); o.connect(g).connect(sum);
+      if (v.bell) lfo(0.25 + Math.random() * 0.6, w * 0.45, g.gain); }      // Saturn: a slow shimmer of bell tones
+    if (v.noise) { const [bf, q, w] = v.noise, bp = filt('bandpass', bf, q), g = ctx.createGain(); g.gain.value = w * 0.6; loopSrc(Math.random() < 0.5 ? AUD.white : AUD.brown, 0.9 + Math.random() * 0.2).connect(bp).connect(g).connect(sum);
+      if (v.sweep) { bp.frequency.value = (v.sweep[0] + v.sweep[1]) / 2; lfo(v.sweep[2], (v.sweep[1] - v.sweep[0]) / 2, bp.frequency); } }
+    AUD.voice[name] = out;
+  }
+}
+function spaceSoundUpdate(now) {
+  const ctx = AUD.ctx, L = AUD.L, T = ctx.currentTime;
+  if (!AUD.spBus) return;
+  AUD.spBus.gain.setTargetAtTime(TR.on ? 1 : 0, T, TR.on ? 1.2 : 0.4);
+  if (!TR.on) return;
+  // the pad: where you are relative to the Sun
+  const r = Math.log10(Math.max(1e-9, TR.dSun || Math.hypot(...TR.ship))), A = PAD_ANCHORS;
+  let k = 0; while (k < A.length - 2 && r > A[k + 1][0]) k++;
+  const t = THREE.MathUtils.clamp((r - A[k][0]) / (A[k + 1][0] - A[k][0]), 0, 1), s = t * t * (3 - 2 * t);
+  AUD.pad.forEach((p, i) => { const f = Math.exp(Math.log(A[k][1][i]) * (1 - s) + Math.log(A[k + 1][1][i]) * s), w = A[k][2][i] * (1 - s) + A[k + 1][2][i] * s, g = PAD_BASE[i] * w;
+    p.o.frequency.setTargetAtTime(f, T, 2.5); p.g.gain.setTargetAtTime(g, T, 2); p.tg.gain.setTargetAtTime(g * 0.4, T, 2); });
+  AUD.padF.frequency.setTargetAtTime(A[k][3] * (1 - s) + A[k + 1][3] * s, T, 2);
+  // speed: a rush of air that brightens as you go faster, and a glassy shimmer once you pass a light year a second
+  const lv = Math.log10(Math.max(1e-12, Math.hypot(...TR.vel)) / C_PC);
+  tgt(L.srush, 0.055 * THREE.MathUtils.smoothstep(lv, -2.2, 5), 0.6); AUD.rushF.frequency.setTargetAtTime(240 + 1900 * THREE.MathUtils.smoothstep(lv, -2, 7), T, 0.8);
+  tgt(L.shim, 0.007 * THREE.MathUtils.smoothstep(lv, 7, 10), 1.2);
+  // a star close by: a deep roar, pitched by its colour (blue stars higher, red lower)
+  const mb = TR.mBright == null ? 99 : TR.mBright, roar = 0.07 * THREE.MathUtils.smoothstep(-mb, 4, 16);
+  tgt(L.star, roar, 1.0); tgt(L.starTone, roar * 0.45, 1.0);
+  const ci = THREE.MathUtils.clamp(TR.brightCi || 0.6, -0.3, 1.8); AUD.starO.frequency.setTargetAtTime(98 - 30 * ci, T, 1.5); AUD.starF.frequency.setTargetAtTime(100 + 80 * THREE.MathUtils.smoothstep(-mb, 8, 20), T, 1);
+  // each world you come close to has its own voice
+  for (const b of SS.bodies) { const g = AUD.voice[b.name]; if (!g) continue; g.gain.setTargetAtTime(0.055 * THREE.MathUtils.smoothstep(b.discPx || 0, 8, 160), T, 1.2); }
+}
 function audioUpdate(dt, now) {
   if (!AUD.on || !AUD.ctx) return;
   const L = AUD.L, ctx = AUD.ctx, sea = SAIL.on, sp = TR.on, earth = !sea && !sp;
@@ -1142,10 +1354,8 @@ function audioUpdate(dt, now) {
     if (birds.visible && birds.count && now > (AUD.t.bird || 0)) { AUD.t.bird = now + 900 + Math.random() * 4000; const m = new THREE.Matrix4(); birds.getMatrixAt(Math.random() * birds.count | 0, m);
       AUD.birdP.pa.position.setFromMatrixPosition(m); ternCall(); }
   } else { for (const k of ['slapP', 'slapS', 'fizz', 'fizzP', 'bow', 'wind', 'whistle', 'whistle2', 'howl', 'flap', 'surf']) tgt(L[k], 0, 0.5); }
-  // deep space
-  if (sp) { const lv = Math.log10(Math.max(1e-6, Math.hypot(...TR.vel) / C_PC)); tgt(L.drone, 0.035 + 0.03 * THREE.MathUtils.smoothstep(lv, 0, 6), 1.5);
-    AUD.droneF.frequency.setTargetAtTime(120 + 90 * Math.sin(now / 7000) + 60 * THREE.MathUtils.smoothstep(lv, 2, 7), ctx.currentTime, 1.2); tgt(L.rush, 0.06 * THREE.MathUtils.smoothstep(lv, 2.5, 6.5), 0.8); }
-  else { tgt(L.drone, 0, 1); tgt(L.rush, 0, 0.5); }
+  // space
+  spaceSoundUpdate(now);
 }
 function setSound(on) {
   if (on && !AUD.ctx) { try { audioInit(); } catch (e) { $('vrnote').textContent = 'Sound couldn’t start: ' + e.message; return; } }
@@ -1161,6 +1371,10 @@ $('tFwd').onclick = () => shiftTime(1);
 $('tNow').onclick = nowTime;
 $('speed').onchange = e => { if (ANIM.active) animStop(); S.speed = +e.target.value; };
 
+for (const d of document.querySelectorAll('details.pop')) d.addEventListener('toggle', () => {
+  const f = d.querySelector('form'); if (!d.open || !f) return; f.style.maxHeight = 'none';
+  const b = f.getBoundingClientRect().bottom; f.style.maxHeight = Math.max(200, b - 10) + 'px';
+});
 // ---------- time-lapse: play the sky between two dates, from real time up to 100 years a second ----------
 const DAY_MS = 864e5, SID_MS = 86164090.5, YEAR_MS = 365.25 * DAY_MS, RATE_MAX = 100 * YEAR_MS / 1000;   // rates: sky seconds per real second
 const ANIM = { active: false, playing: false, t: 0, a: 0, b: 0, speed: 600, back: false, loop: true, mode: 'auto', dark: true };
@@ -1225,7 +1439,7 @@ function animUI(force) {
   if (document.activeElement !== $('aPos')) $('aPos').value = Math.round(f * 1000);
   $('aPosV').textContent = ANIM.active ? new Date(ANIM.t).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 }
-function animPlay(on) {
+function animPlay(on, quiet) {
   readWindow();
   if (!ANIM.active) {
     ANIM.active = true; const t = simMs();
@@ -1233,9 +1447,9 @@ function animPlay(on) {
     S.speed = 1; $('speed').value = '1';
   }
   if (on && !ANIM.loop && (ANIM.back ? ANIM.t <= ANIM.a : ANIM.t >= ANIM.b)) ANIM.t = ANIM.back ? ANIM.b : ANIM.a;   // play again from the start
-  ANIM.playing = on; lastBodyMs = NaN; animUI(true); saveAnim(); showHud(3);
+  ANIM.playing = on; lastBodyMs = NaN; animUI(true); saveAnim(); if (!quiet) flash((on ? '▶ Time-lapse ' : '❚❚ Time-lapse ') + fmtRate(ANIM.speed));
 }
-function animStop() { ANIM.active = false; ANIM.playing = false; lastBodyMs = NaN; animUI(true); showHud(2.5); }
+function animStop() { ANIM.active = false; ANIM.playing = false; lastBodyMs = NaN; animUI(true); flash('Time-lapse stopped'); }
 function setAnimRate(r) { ANIM.speed = Math.min(RATE_MAX, Math.max(1, r)); animUI(); saveAnim(); }
 const PRESETS = {
   tonight() {                                    // this evening's sunset to the next sunrise, at your place
@@ -1340,7 +1554,7 @@ function cycleSkyPreset() {
   if (SAIL.on || TR.on) return;
   const i = SKY_PRESETS.findIndex(p => p[1] === SKY.moon && p[2] === SKY.sun), p = SKY_PRESETS[(i + 1) % SKY_PRESETS.length];
   SKY.moon = p[1]; SKY.sun = p[2]; applySky();
-  skyMsg = 'Sky light: ' + p[0]; skyMsgT = performance.now() + 3500; gainShowT = skyMsgT; showHud(3.5);
+  skyMsg = 'Sky light: ' + p[0]; skyMsgT = performance.now() + 3500; gainShowT = skyMsgT; flash(skyMsg, 2.5);
 }
 $('kMoon').oninput = e => { SKY.moon = +e.target.value / 100; applySky(); };
 $('kSun').oninput = e => { SKY.sun = +e.target.value / 100; applySky(); };
@@ -1499,7 +1713,7 @@ function toggleTelescope() {
     telWin.up.copy(tel.up); telWin.lookAt(camera.position);
   }
   telWin.visible = tel.on;
-  showHud(2.5);
+  flash(tel.on ? 'Telescope · right stick ↕ zooms, left stick aims' : 'Telescope off', tel.on ? 2.5 : 1.2);
 }
 const panV = new THREE.Vector3(), panAx = new THREE.Vector3();
 function panTelescope(sx, sy, dt) {
@@ -1554,7 +1768,7 @@ const deepMat = new THREE.ShaderMaterial({ uniforms: starU, vertexShader: DEEP_V
 
 const TRAVEL_VS = `
 attribute float aAbsQ; attribute vec3 aCol;
-uniform vec3 uShipHi, uShipLo, uCenter; uniform mat3 uRot; uniform float uGain, uViewH; uniform int uHide[${NB}];
+uniform vec3 uShipHi, uShipLo, uCenter; uniform mat3 uRot; uniform float uGain, uViewH, uCut; uniform int uHide[${NB}];
 varying vec3 vCol; varying float vI, vPx;
 void main(){
   bool hid = aAbsQ > 0.999;                                             // no known distance: can't be placed in 3D
@@ -1567,14 +1781,17 @@ void main(){
   float zoomG = 2.0 * log(max(1.0, ppd / 32.0)) * 0.4342945;
   float m = aAbsQ * 31.875 - 12.0 + 5.0 * log(d / 10.0) * 0.4342945 - zoomG;   // apparent magnitude from where you are
   float I = uGain * pow(10.0, -0.4 * (m - 6.5));
-  vI = min(pow(I, 0.38) * 0.13, 1.0);
+  // stars fainter than about magnitude 8.5 (9.5 zoomed, more with the brightness up) aren't drawn: hundreds of thousands of
+  // near-invisible dots cost the headset far more than they add, and from far away they pile up in one patch of sky
+  float vis = smoothstep(0.12 * uCut, 0.3 * uCut, I);                  // uCut rises if the headset starts dropping frames
+  vI = min(pow(I, 0.38) * 0.13, 1.0) * vis;
   float sizeDeg = min(0.085 + 0.024 * log2(1.0 + I), 0.32);
-  vPx = clamp(sizeDeg * clamp(ppd, 20.0, 32.0), 2.5, 12.0);
-  gl_PointSize = (I < 0.02 || hid) ? 0.0 : vPx;
+  vPx = clamp(sizeDeg * clamp(ppd, 20.0, 32.0), 2.0, 12.0);
+  gl_PointSize = (vis < 0.01 || hid) ? 0.0 : vPx;
   vCol = aCol;
 }`;
 const travelU = { uShipHi: { value: new THREE.Vector3() }, uShipLo: { value: new THREE.Vector3() }, uRot: { value: new THREE.Matrix3() },
-  uCenter: starU.uCenter, uViewH: starU.uViewH, uGain: { value: 1 }, uHide: { value: new Int32Array(NB).fill(-1) } };
+  uCenter: starU.uCenter, uViewH: starU.uViewH, uGain: { value: 1 }, uCut: { value: 1 }, uHide: { value: new Int32Array(NB).fill(-1) } };
 const travelMat = new THREE.ShaderMaterial({ uniforms: travelU, vertexShader: TRAVEL_VS, fragmentShader: STAR_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 
 const SUN_VS = `varying vec3 vO, vNw, vW; void main(){ vO = position; vNw = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
@@ -1635,7 +1852,7 @@ const sunPool = Array.from({ length: NB }, () => {
 });
 
 const fmtKm = km => km < 10 ? km.toFixed(1) + ' km' : km < 1e6 ? Math.round(km).toLocaleString() + ' km' : (km / 1e6).toFixed(1) + ' million km';
-const fmtLy = ly => ly < 0.005 ? (ly * 63241).toPrecision(ly * 63241 < 10 ? 2 : 3) + ' AU' : ly < 100 ? ly.toFixed(ly < 10 ? 2 : 1) + ' ly' : Math.round(ly).toLocaleString() + ' ly';
+const fmtLy = ly => ly < 0.005 ? (ly * 63241).toPrecision(ly * 63241 < 10 ? 2 : 3) + ' AU' : ly < 100 ? ly.toFixed(ly < 10 ? 2 : 1) + ' ly' : ly < 1e6 ? Math.round(ly).toLocaleString() + ' ly' : (ly / 1e6).toFixed(2) + ' million ly';
 function fmtSpeed(pcps) {
   const c = pcps / C_PC, lys = pcps * PC_LY;
   if (c < 0.01) { const kms = pcps / KM_PC; return (kms < 100 ? kms.toPrecision(2) : Math.round(kms).toLocaleString()) + ' km/s'; }
@@ -1706,12 +1923,131 @@ async function loadTravel() {
     TR.targets = TRAVEL_NAMES.map(([i, en, zh, sp, ly]) => { const [kind, lum] = describeStar(sp, TR.abs[i]);
       return { i, name: zh ? en + '  ' + zh : en, v: [0, 0, 1], m: 99, d: 0, pos: starPos(i),
         sub: i === 0 ? 'our star · yellow main-sequence star · home' : kind + ' · ' + lum + ' · ' + fmtLy(ly) + ' from the Sun' }; });
+    if (!TR.gal) TR.gal = makeGalaxy();
+    TR.targets = TR.targets.concat(GAL_TARGETS.map(t => ({ ...t, v: [0, 0, 1], m: 3, d: 0 })));
     return true;
   } catch (e) {
     $('tInfo').textContent = 'Couldn’t load stars_athyg.txt (' + e.message + '). Put it next to this page.';
     return false;
   } finally { TR.loading = false; }
 }
+
+// ---- the Milky Way from outside: a procedural galaxy for travel beyond the star catalogue
+// Positions are parsecs in the same J2000 frame as the stars, Sun at the origin. Each point is a cloud of
+// unresolved stars (or of dust) with a real size, so it is a soft glow up close and a faint speck far away.
+// Layout follows the usual picture: a bar ~27° from the Sun–centre line, four trailing arms (pitch 12°) with the
+// Sun between the Sagittarius and Perseus arms, 8.2 kpc from the centre and 20 pc above the plane.
+const GAL_R0 = 8200, GAL_ZSUN = 20;
+// galactic (x to the centre, y to l = 90°, z to the north galactic pole) -> J2000 equatorial (Hipparcos, ESA 1997)
+const GAL2EQ = [[-0.0548755604, 0.4941094279, -0.8676661490], [-0.8734370902, -0.4448296300, -0.1980763734], [-0.4838350155, 0.7469822445, 0.4559837762]];
+const galToEq = (x, y, z) => [GAL2EQ[0][0] * x + GAL2EQ[0][1] * y + GAL2EQ[0][2] * z, GAL2EQ[1][0] * x + GAL2EQ[1][1] * y + GAL2EQ[1][2] * z, GAL2EQ[2][0] * x + GAL2EQ[2][1] * y + GAL2EQ[2][2] * z];
+const GAL_CENTRE = galToEq(GAL_R0, 0, -GAL_ZSUN);
+const GAL_NORTH = galToEq(0, 0, 1);
+const GAL_VS = `
+attribute vec3 aCol; attribute float aR, aB, aK;                       // cloud radius (pc), surface brightness, 0 = Milky Way, 1 = another galaxy
+uniform vec3 uShipHi, uShipLo, uCenter; uniform mat3 uRot; uniform float uViewH, uGain, uFadeMW, uFadeExt;
+varying vec3 vCol; varying float vI;
+void main(){
+  vec3 rel = (position - uShipHi) - uShipLo; float d = max(length(rel), 1e-6);
+  gl_Position = projectionMatrix * viewMatrix * vec4(uCenter + uRot * (rel / d) * 520.0, 1.0);
+  float ppd = projectionMatrix[1][1] * uViewH * 0.5 * 0.0174533;
+  float true_px = 2.0 * aR / d * 57.29578 * ppd, px = clamp(true_px, 1.5, 36.0);
+  float near = smoothstep(aR * 2.5, aR * 9.0, d);                       // inside a cloud you see through it
+  float I = uGain * mix(uFadeMW, uFadeExt, aK) * aB * min(1.0, true_px * true_px / (px * px)) * near;   // too small to see: its light spreads over a pixel
+  vI = I; vCol = aCol;
+  gl_PointSize = I < 0.0015 ? 0.0 : px;
+}`;
+const GAL_FS = `varying vec3 vCol; varying float vI;
+void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float r2 = dot(p, p); if (r2 > 1.0) discard;
+  gl_FragColor = vec4(vCol * vI * exp(-r2 * 3.2), 1.0); }`;
+const DUST_FS = `varying vec3 vCol; varying float vI;
+void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float r2 = dot(p, p); if (r2 > 1.0) discard;
+  gl_FragColor = vec4(mix(vec3(1.0), vCol, min(0.6, vI * exp(-r2 * 2.5))), 1.0); }`;   // multiplied into what is behind
+function makeGalaxy() {
+  let sd = 1492; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  const tanP = Math.tan(12 * D2R), ARM_R = 6900;                     // an arm crosses the Sun's direction 6.9 kpc out (Sagittarius)
+  const wob = (R, j) => 0.2 * Math.sin(R / 2300 + j * 1.7) + 0.09 * Math.sin(R / 870 + j * 0.6);   // arms aren't perfect spirals
+  const armPhi = (R, j) => Math.PI + Math.log(R / ARM_R) / tanP + j * Math.PI / 2 + wob(R, j);   // trailing: further out = further round
+  const armDist = (x, y) => {                                         // how far a point (centre frame) is from the nearest arm, pc
+    const R = Math.hypot(x, y), phi = Math.atan2(y, x); let best = 1e9;
+    for (let j = 0; j < 4; j++) { const dphi = ((phi - armPhi(R, j)) % (Math.PI / 2) + Math.PI * 2.5) % (Math.PI / 2) - Math.PI / 4;   // to the nearest turn of this arm
+      best = Math.min(best, Math.abs(dphi) * R * Math.sin(Math.atan(1 / tanP))); }
+    return best;
+  };
+  const glow = { pos: [], col: [], r: [], b: [], k: [] }, dust = { pos: [], col: [], r: [], b: [], k: [] };
+  // centre frame: origin at the galactic centre, x from the Sun towards the centre, z to the north galactic pole
+  const put = (L, x, y, z, col, r, b, k = 0) => { const e = galToEq(x + GAL_R0, y, z - GAL_ZSUN); L.pos.push(...e); L.col.push(...col); L.r.push(r); L.b.push(b); L.k.push(k); };
+  const tint = (c, s) => c.map(v => Math.min(1, v * (1 - s / 2 + s * rnd())));
+  // bar and bulge
+  const barA = -27 * D2R;
+  for (let i = 0; i < 14000; i++) {
+    const u = gauss() * 1500, v = gauss() * 560, z = gauss() * 420 * (0.6 + 0.4 * Math.exp(-Math.abs(u) / 1500));
+    put(glow, u * Math.cos(barA) - v * Math.sin(barA), u * Math.sin(barA) + v * Math.cos(barA), z, tint([1.0, 0.80, 0.56], 0.15), 220, 0.11);
+  }
+  // old disc, a little denser along the arms
+  for (let n = 0; n < 50000;) {
+    const R = -2600 * Math.log(rnd() * rnd() + 1e-9); if (R < 1200 || R > 17000) continue;
+    const phi = rnd() * Math.PI * 2, x = R * Math.cos(phi), y = R * Math.sin(phi);
+    if (rnd() > 0.45 + 0.55 * Math.exp(-((armDist(x, y) / 750) ** 2))) continue;
+    put(glow, x, y, gauss() * 260, tint([1.0, 0.88, 0.72], 0.18), 170, 0.05); n++;
+  }
+  // young blue stars, pink star-forming regions and dark dust lanes along the arms
+  const alongArm = (sigma, zs, Rmin, inward = 0) => {
+    const j = Math.floor(rnd() * 4), R = Rmin + (-3500 * Math.log(rnd() + 1e-9)); if (R > 16500) return null;
+    const phi = armPhi(R, j), off = gauss() * (sigma + 0.025 * R) - inward;
+    const Rr = R + off / Math.cos(Math.atan(tanP)); return [Rr * Math.cos(phi), Rr * Math.sin(phi), gauss() * zs];
+  };
+  for (let n = 0; n < 22000;) { const p = alongArm(260, 75, 3000); if (!p) continue; put(glow, ...p, tint([0.70, 0.82, 1.0], 0.2), 100, 0.13 + 0.1 * rnd()); n++; }
+  for (let n = 0; n < 2200;) { const p = alongArm(140, 50, 3200); if (!p) continue; put(glow, ...p, tint([1.0, 0.45, 0.62], 0.15), 45, 0.6); n++; }
+  for (let n = 0; n < 16000;) { const p = alongArm(190, 140, 2500, 260); if (!p) continue; put(dust, ...p, tint([0.42, 0.33, 0.26], 0.2), 130, 0.05 + 0.16 * rnd() ** 2); n++; }
+  for (let i = 0; i < 3000; i++) { const R = 400 + rnd() * 1800, phi = rnd() * Math.PI * 2; put(dust, R * Math.cos(phi), R * Math.sin(phi) * 0.45, gauss() * 60, [0.45, 0.36, 0.28], 110, 0.12); }
+  // globular clusters in the halo
+  for (let i = 0; i < 160; i++) {
+    const r = -4500 * Math.log(rnd() + 1e-9) + 500; if (r > 35000) continue;
+    const ct = 2 * rnd() - 1, st = Math.sqrt(1 - ct * ct), ph = rnd() * Math.PI * 2;
+    put(glow, r * st * Math.cos(ph), r * st * Math.sin(ph), r * ct, [1.0, 0.9, 0.74], 22, 1.0);
+  }
+  // other galaxies: the Magellanic Clouds and Andromeda (distances and positions from the usual catalogues)
+  const satellite = (lDeg, bDeg, dist, n, rad, col) => {
+    const l = lDeg * D2R, b = bDeg * D2R, cx = dist * Math.cos(b) * Math.cos(l), cy = dist * Math.cos(b) * Math.sin(l), cz = dist * Math.sin(b);
+    for (let i = 0; i < n; i++) { const e = galToEq(cx + gauss() * rad, cy + gauss() * rad * 0.8, cz + gauss() * rad * 0.5);
+      glow.pos.push(...e); glow.col.push(...tint(col, 0.25)); glow.r.push(rad * 0.18); glow.b.push(0.05); glow.k.push(1); }
+  };
+  satellite(280.47, -32.89, 49970, 5000, 1300, [0.86, 0.88, 1.0]);   // Large Magellanic Cloud
+  satellite(302.80, -44.30, 62400, 2200, 650, [0.84, 0.88, 1.0]);    // Small Magellanic Cloud
+  {   // Andromeda: 765 kpc, inclined 77°, major axis at position angle 38°
+    const ra = 10.6847 * D2R, de = 41.2690 * D2R, s = [Math.cos(de) * Math.cos(ra), Math.cos(de) * Math.sin(ra), Math.sin(de)], D = 765000;
+    const north = [-Math.sin(de) * Math.cos(ra), -Math.sin(de) * Math.sin(ra), Math.cos(de)], east = [-Math.sin(ra), Math.cos(ra), 0];
+    const pa = 38 * D2R, inc = 77 * D2R, m = [0, 1, 2].map(j => Math.cos(pa) * north[j] + Math.sin(pa) * east[j]), w = [0, 1, 2].map(j => -Math.sin(pa) * north[j] + Math.cos(pa) * east[j]);
+    const q = [0, 1, 2].map(j => Math.cos(inc) * w[j] + Math.sin(inc) * s[j]), nrm = [0, 1, 2].map(j => -Math.sin(inc) * w[j] + Math.cos(inc) * s[j]);
+    const add = (a, b2, c, col, r, br) => { glow.pos.push(...[0, 1, 2].map(j => s[j] * D + m[j] * a + q[j] * b2 + nrm[j] * c)); glow.col.push(...tint(col, 0.2)); glow.r.push(r); glow.b.push(br); glow.k.push(1); };
+    for (let i = 0; i < 2000; i++) add(gauss() * 1600, gauss() * 1600, gauss() * 1100, [1.0, 0.82, 0.6], 260, 0.16);
+    for (let n = 0; n < 7000;) { const R = -5000 * Math.log(rnd() * rnd() + 1e-9); if (R > 26000) continue; const ph = rnd() * Math.PI * 2;
+      const ring = Math.exp(-(((R - 10500) / 2200) ** 2)); if (rnd() > 0.35 + 0.65 * ring) continue;
+      add(R * Math.cos(ph), R * Math.sin(ph), gauss() * 300, ring > 0.5 ? [0.75, 0.84, 1.0] : [1.0, 0.88, 0.72], 220, 0.09); n++; }
+  }
+  const mk = (L, fs, blending) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(L.pos), 3)); g.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(L.col), 3));
+    g.setAttribute('aR', new THREE.BufferAttribute(new Float32Array(L.r), 1)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(L.b), 1)); g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(L.k), 1));
+    const mat = new THREE.ShaderMaterial({ uniforms: galU, vertexShader: GAL_VS, fragmentShader: fs, transparent: true, depthWrite: false, depthTest: false, ...blending });
+    const p = new THREE.Points(g, mat); p.frustumCulled = false; p.visible = false; scene.add(p); return p;
+  };
+  const glowPts = mk(glow, GAL_FS, { blending: THREE.AdditiveBlending }); glowPts.renderOrder = 0;
+  const dustPts = mk(dust, DUST_FS, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor }); dustPts.renderOrder = 0.5;
+  return { glowPts, dustPts, n: glow.r.length + dust.r.length };
+}
+const galU = { uShipHi: travelU.uShipHi, uShipLo: travelU.uShipLo, uRot: travelU.uRot, uCenter: starU.uCenter, uViewH: starU.uViewH,
+  uGain: { value: 1 }, uFadeMW: { value: 0 }, uFadeExt: { value: 1 } };
+// places you can fly to that aren't stars: the galactic centre, the Magellanic Clouds, Andromeda, and a view from above
+const GAL_TARGETS = [
+  { name: 'Galactic centre  银河系中心', sub: 'Sagittarius A*, the Milky Way’s black hole · 26,700 ly from the Sun', pos: GAL_CENTRE.map(x => x), gal: { stop: 900 } },
+  { name: 'Large Magellanic Cloud  大麦哲伦云', sub: 'a small galaxy orbiting ours · 163,000 ly', pos: (() => { const l = 280.47 * D2R, b = -32.89 * D2R, d = 49970; return galToEq(d * Math.cos(b) * Math.cos(l), d * Math.cos(b) * Math.sin(l), d * Math.sin(b)); })(), gal: { stop: 9000 } },
+  { name: 'Small Magellanic Cloud  小麦哲伦云', sub: 'a small galaxy orbiting ours · 204,000 ly', pos: (() => { const l = 302.8 * D2R, b = -44.3 * D2R, d = 62400; return galToEq(d * Math.cos(b) * Math.cos(l), d * Math.cos(b) * Math.sin(l), d * Math.sin(b)); })(), gal: { stop: 5000 } },
+  { name: 'Andromeda Galaxy  仙女座星系', sub: 'the nearest big galaxy · 2.5 million ly', pos: (() => { const ra = 10.6847 * D2R, de = 41.269 * D2R, d = 765000; return [d * Math.cos(de) * Math.cos(ra), d * Math.cos(de) * Math.sin(ra), d * Math.sin(de)]; })(), gal: { stop: 90000 } }];
+// the view from 45 kpc above the disc, over the Sun's side of the centre
+const GAL_ABOVE = [0, 1, 2].map(j => GAL_CENTRE[j] * 0.45 + GAL_NORTH[j] * 45000);
 
 // ---- the solar system: real positions, sizes, axial tilts and spins at the moment you leave
 const BODY_DEF = [   // name, Chinese, equatorial radius km, flattening, H (mag at 1 AU), texture, mean colour, kind
@@ -1877,7 +2213,8 @@ async function setTravel(on) {
     R = skyRotation(TR.depMs, S.lat, S.lon, S.yaw);
     initBodies(TR.depMs);
     TR.targets = TR.targets.filter(t => !t.b).concat(bodyTargets());
-    TR.ship = TR.home.slice(); TR.vel = [0, 0, 0]; TR.auto = null; TR.push = 0; TR.expo = 0.22; setBig(false);
+    TR.ship = TR.home.slice(); TR.vel = [0, 0, 0]; TR.auto = null; TR.push = 0; TR.expo = 0.22; setBig(false); TR.atHome = true;
+    if (!S.sound) setToggle('sound', true);       // the voyage has its own sound
     if (tel.on) toggleTelescope();
     camera.far = 2e5; camera.updateProjectionMatrix();
     TR.on = true; fullSweep();
@@ -1885,7 +2222,7 @@ async function setTravel(on) {
   TR.on = on; $('bTravel').setAttribute('aria-pressed', on); trPanel.visible = warp.visible = false;
   for (const o of [starPts, planets, moon, sun, corona, air, markers]) o.visible = !on;
   if (!on) moon.visible = sun.visible = corona.visible = !!Astro;
-  TR.pts.visible = on;
+  TR.pts.visible = on; if (TR.gal) TR.gal.glowPts.visible = TR.gal.dustPts.visible = on;
   sunPool.forEach(p => { p.mesh.visible = p.glow.visible = false; });
   for (const b of SS.bodies) { b.grp.visible = b.glow.visible = false; }
   target = null;
@@ -1904,14 +2241,24 @@ function flyTo(t) {                               // autopilot: exponential appr
   } else if (t.i !== undefined) {
     C = starPos(t.i); stop = Math.max(starRadius(t.i) * TR.exag / Math.sin(8 * D2R), 3e-9);
     dir = [TR.ship[0] - C[0], TR.ship[1] - C[1], TR.ship[2] - C[2]];
+  } else if (t.gal) {                             // the galactic centre or another galaxy: stop well outside it
+    C = t.pos; stop = t.gal.stop; dir = [TR.ship[0] - C[0], TR.ship[1] - C[1], TR.ship[2] - C[2]];
   } else return;
+  TR.atHome = false;
   const dl = Math.hypot(...dir) || 1;
-  TR.auto = { name: t.name, home: false, t: 0, stop, dest: [0, 1, 2].map(j => C[j] + dir[j] / dl * stop) };
-  showHud(3);
+  TR.auto = { name: t.name, home: false, earth: !!(t.b && t.b.name === 'Earth'), t: 0, stop, dest: [0, 1, 2].map(j => C[j] + dir[j] / dl * stop) };
+  flash('Autopilot → ' + t.name.split('  ')[0]);
+}
+function flyToPoint(P, name) {                   // the autopilot to a place with nothing in it (the view from above the galaxy)
+  TR.atHome = false; TR.auto = { name, home: false, t: 0, stop: 1, dest: P.slice() }; flash('Autopilot → ' + name);
 }
 // a 300x Sun would swallow Earth's orbit, so going home switches Big stars off
 function setBig(on) { TR.exag = on ? 300 : 1; $('tBig').setAttribute('aria-pressed', on); }
-function goHome() { setBig(false); TR.auto = { name: 'home', home: true, t: 0, stop: 1e-13, dest: TR.home.slice() }; showHud(3); }
+function goHome() {
+  setBig(false);
+  if (TR.atHome) { TR.atHome = false; TR.auto = { name: 'home', home: true, t: 0, stop: 1e-13, dest: TR.home.slice() }; flash('Landing where you started'); return; }
+  const et = TR.targets.find(t => t.b && t.b.name === 'Earth'); if (et) flyTo(et);
+}
 function fullSweep() {
   const [sx, sy, sz] = TR.ship, P = TR.P, G = S.gain * TR.expo;
   for (let i = 0; i < TR.nAct; i++) { const dx = P[i * 3] - sx, dy = P[i * 3 + 1] - sy, dz = P[i * 3 + 2] - sz; if (dx * dx + dy * dy + dz * dz < TR.dmax2[i] * G) TR.cand.add(i); }
@@ -1927,12 +2274,14 @@ function travelStep(dt, now, c) {
     if (!a.rate) a.rate = THREE.MathUtils.clamp(Math.log(Math.max(d, 1e-15) / (a.home ? 0.25 * KM_PC : a.stop * 0.004 + 1e-15)) / 12, 0.95, 2.4);
     const k = Math.min(1, (Math.min(1, a.t / 1.6) ** 2) * (1 - Math.exp(-dt * a.rate)));   // ease in, then shrink the gap at a steady rate: ~12 s a trip
     for (let j = 0; j < 3; j++) { TR.ship[j] += rem[j] * k; TR.vel[j] = rem[j] * k / Math.max(dt, 1e-4); }
-    if (d < (a.home ? 0.25 * KM_PC : a.stop * 0.004 + 1e-15)) { TR.auto = null; TR.vel = [0, 0, 0]; if (a.home) { setTravel(false); return; } showHud(3); }
+    if (d < (a.home ? 0.25 * KM_PC : a.stop * 0.004 + 1e-15)) { TR.auto = null; TR.vel = [0, 0, 0]; if (a.home) { setTravel(false); return; }
+      if (a.earth) { TR.atHome = true; flash('Home · press Y again to land', 4); } else flash('Arrived · ' + a.name.split('  ')[0], 2.5); }
   } else {
     fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
     const aw = TR.aimW || fwd, dir = toLocal(aw), vmax = Math.min(TR.cruise, 1.5 * TR.hMin), goal = dir.map(v => v * TR.push * vmax);
     const kk = 1 - Math.exp(-dt / 0.45);
     for (let j = 0; j < 3; j++) { TR.vel[j] += (goal[j] - TR.vel[j]) * kk; TR.ship[j] += TR.vel[j] * dt; }
+    if (TR.push) TR.atHome = false;
   }
   let hMin = 1e9;
   // --- solar system bodies: keep out of them, then lay them out in depth layers so nearer ones always cover farther ones
@@ -1999,7 +2348,7 @@ function travelStep(dt, now, c) {
   });
   // --- planets and the Moon: a dot like a star while tiny, a lit 3D globe as soon as it has a visible size
   for (const b of SS.bodies) {
-    const w = toWorld(b.rel.map(x => x / b.d)), discPx = 2 * Math.asin(Math.min(0.999, b.R / b.d)) / D2R * TR.ppd;
+    const w = toWorld(b.rel.map(x => x / b.d)), discPx = 2 * Math.asin(Math.min(0.999, b.R / b.d)) / D2R * TR.ppd; b.discPx = discPx;
     if (discPx > 20 || (TR.auto && TR.auto.name === b.name + '  ' + b.zh)) loadBodyTex(b);
     if (b.texState === 2 && b.tex !== 'moon' && b.name !== 'Earth' && discPx < 3 && !(TR.auto && TR.auto.name === b.name + '  ' + b.zh)) {   // free maps of planets far behind you
       b.u.uTex.value.dispose(); b.u.uTex.value = null; b.u.uHasTex.value = 0; b.texState = 0; }
@@ -2020,15 +2369,17 @@ function travelStep(dt, now, c) {
     const fade = 1 - THREE.MathUtils.smoothstep(discPx, 1.2, 4.0), mP = bodyMag(b, b.d);
     if (fade > 0.003) placeGlow(b.glow, c, w, b.D - b.R * b.k * 1.03, mP - lg, b.mcol, 0, fade); else b.glow.visible = false;
   }
-  TR.hMin = hMin;
+  TR.hMin = hMin; TR.mBright = mBright; TR.brightCi = br[0] ? TR.ci[br[0][1]] : 0.6;
   // --- eyes adapt to a nearby sun: the star field dims next to a bright star
   const goal = mBright < -6 ? Math.max(0.22, 10 ** (0.1 * (mBright + 6))) : 1;
   TR.expo += (goal - TR.expo) * (1 - Math.exp(-dt / 0.8));
   travelU.uGain.value = G;
+  // the Milky Way model takes over from the painted sky once you are far enough out to see it from outside
+  TR.dSun = Math.hypot(...TR.ship); galU.uGain.value = G; galU.uFadeMW.value = THREE.MathUtils.smoothstep(TR.dSun, 350, 2500);
   // --- named targets follow parallax; constellation figures distort in 3D
   for (const t of TR.targets) {
     const p = t.pos, dx = p[0] - TR.ship[0], dy = p[1] - TR.ship[1], dz = p[2] - TR.ship[2], d = Math.hypot(dx, dy, dz) || 1e-15;
-    t.v[0] = dx / d; t.v[1] = dy / d; t.v[2] = dz / d; t.d = d; t.m = t.b ? bodyMag(t.b, d) : TR.abs[t.i] + 5 * Math.log10(d / 10);
+    t.v[0] = dx / d; t.v[1] = dy / d; t.v[2] = dz / d; t.d = d; t.m = t.b ? bodyMag(t.b, d) : t.gal ? 3 : TR.abs[t.i] + 5 * Math.log10(d / 10);
   }
   if (TR.lineObj.visible) {
     const pos = TR.lineObj.geometry.attributes.position.array;
@@ -2077,7 +2428,7 @@ const travelLines = () => {
   return [l1, l2];
 };
 const TRAVEL_HELP = ['Right trigger: fly where you point · left trigger: back', 'Right stick ↕ brightness · ↔ cruise speed (slows near anything)',
-  'X: autopilot to the star or planet you look at · Y: home · B: big stars', 'Left stick: turn the view (click to level) · Grip: 3D lines · R-click: warp · hold A: leave'];
+  'X: autopilot to what you look at · Y: home (again at Earth: land) · B: big stars', 'Left stick: turn the view (click to level) · Grip: 3D lines · R-click: warp · hold Y: leave', 'Hold A: settings menu (galactic centre, Andromeda, above the Milky Way)'];
 
 const WARP_N = 650, warpP = new Float32Array(WARP_N * 3).map(() => Math.random() * 2 - 1);
 const warpGeo = new THREE.BufferGeometry(); warpGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(WARP_N * 6), 3));
@@ -2112,11 +2463,11 @@ for (const [id, dir] of [['tFwdHold', 1], ['tBackHold', -1]]) {
   const b = $(id); b.addEventListener('pointerdown', e => { holdDir = dir; b.setPointerCapture(e.pointerId); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => { holdDir = 0; });
 }
-const setCruise = f => { TR.cruise = Math.min(300, Math.max(1e-9, TR.cruise * f)); };
+const setCruise = f => { TR.cruise = Math.min(3e5, Math.max(1e-9, TR.cruise * f)); };   // up to ~1 million ly/s, for the trip to Andromeda
 $('tSlower').onclick = () => setCruise(0.25); $('tFaster').onclick = () => setCruise(4);
 $('tGo').onclick = () => { if (target && (target.i !== undefined || target.b)) flyTo(target); else $('tHint').textContent = 'Look at a named star or planet first (its name appears), then Fly to target.'; };
 $('tHome').onclick = goHome;
-$('tBig').onclick = () => { setBig(TR.exag === 1); showHud(2.5); };
+$('tBig').onclick = () => { setBig(TR.exag === 1); flash(TR.exag > 1 ? 'Big stars on' : 'Big stars off'); };
 $('bTravel').onclick = () => { if (SAIL.on) setSail(false).then(() => setTravel(true)); else setTravel(!TR.on); };
 // sailing buttons
 let sailHold = 0;
@@ -2124,12 +2475,13 @@ for (const [id, dir] of [['sLeft', -1], ['sRight', 1]]) {
   const b = $(id); b.addEventListener('pointerdown', e => { sailHold = dir; b.setPointerCapture(e.pointerId); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => { sailHold = 0; });
 }
-function toggleSailShow(k) { SAIL.show[k] = !SAIL.show[k]; updateSailButtons(); if (k === 'chart' && SAIL.show.chart) drawChart(); showHud(2.5); }
+function toggleSailShow(k) { SAIL.show[k] = !SAIL.show[k]; updateSailButtons(); if (k === 'chart' && SAIL.show.chart) drawChart(); flash({ chart: 'Chart', rose: 'Compass rose', truth: 'True position', hints: '1492 log and hints' }[k] + (SAIL.show[k] ? ' on' : ' off')); }
 function cycleSailAids() {                         // Y in VR: nothing → compass rose → rose + true position → nothing
-  const st = SAIL.show; if (!st.rose) st.rose = true; else if (!st.truth) st.truth = true; else st.rose = st.truth = false; updateSailButtons(); showHud(2.5);
+  const st = SAIL.show; if (!st.rose) st.rose = true; else if (!st.truth) st.truth = true; else st.rose = st.truth = false; updateSailButtons();
+  flash(st.truth ? 'Compass rose and true position' : st.rose ? 'Compass rose on' : 'Compass rose off');
 }
 const SAIL_RATES = [1, 60, 600, 3600];
-function cycleSailRate() { SAIL.rate = SAIL_RATES[(SAIL_RATES.indexOf(SAIL.rate) + 1) % SAIL_RATES.length]; updateSailButtons(); showHud(2.5); }
+function cycleSailRate() { SAIL.rate = SAIL_RATES[(SAIL_RATES.indexOf(SAIL.rate) + 1) % SAIL_RATES.length]; updateSailButtons(); flash('Ship’s clock: ' + RATE_NAME[SAIL.rate]); }
 $('bSail').onclick = () => setSail(!SAIL.on);
 $('sChart').onclick = () => toggleSailShow('chart'); $('sRose').onclick = () => toggleSailShow('rose');
 $('sTruth').onclick = () => toggleSailShow('truth'); $('sHints').onclick = () => toggleSailShow('hints');
@@ -2139,7 +2491,7 @@ $('sRate').onchange = e => { SAIL.rate = +e.target.value; };
 $('sMotion').onchange = e => { SAIL.motion = e.target.value; try { localStorage.setItem('vrsky-sail-motion', SAIL.motion); } catch (er) {} if (SAIL.motion === 'steady') resetRide(); };
 $('sNew').onclick = () => { newVoyage(); saveVoyage(); toast('A new voyage: 8 September 1492, off El Hierro, at dusk.', 5); };
 $('sLeave').onclick = () => setSail(false);
-window.__hudPNG = () => hudC.toDataURL('image/png'); window.__altaz = (ra, dec) => { const w = toWorld(radecVec(ra, dec)); return [Math.asin(w[1]) / D2R, Math.atan2(w[0], -w[2]) / D2R]; }; window.__sky = () => ({ SKY: { ...SKY }, faint: { ...faintNow }, K: SKY_K, gain: S.gain, adapt: adaptF }); window.__SAIL = SAIL; window.__setSail = setSail; window.__drawChart = drawChart; window.__chartPNG = () => { drawChart(); return chartC.toDataURL('image/png'); }; window.__dbg = () => ({ ocean: ocean.visible, prog: renderer.info.programs.length, calls: renderer.info.render.calls, oceanPos: ocean.position.toArray(), cam: camera.position.toArray(), far: camera.far, sky: oceanU.uHor.value.toArray() }); window.__lookYP = (y, p) => { look.yaw = y; look.pitch = p; }; window.__sailLines = () => sailLines();
+window.__hudPNG = () => hudC.toDataURL('image/png'); window.__toWorldDir = v => toWorld(v); window.__setFov = f => setFov(f); window.__GAL_ABOVE = GAL_ABOVE; window.__flash = (t) => flash(t); window.__menu = { open: o => openMenu(o), draw: () => { drawMenu(true); return menuC.toDataURL('image/png'); }, rects: () => MENU.rects.length, isOpen: () => MENU.open, labels: () => MENU.rects.map((r, i) => i), btnWorld: i => { const r = MENU.rects[i]; if (!r) return null; const v = new THREE.Vector3(((r.x + r.w / 2) / 1024 - 0.5) * MENU_W, (0.5 - (r.y + r.h / 2) / 980) * MENU_H, 0); menuM.localToWorld(v); return v.toArray(); } }; window.__state = () => ({ tr: TR.on, atHome: !!TR.atHome, auto: TR.auto && TR.auto.name, menu: MENU.open, hud: hud.visible, flash: flashM.visible, tel: tel.on, offset: S.offset, lines: S.lines, sound: S.sound, yaw: S.yaw, skyMoon: SKY.moon, anim: ANIM.active, playing: ANIM.playing }); window.__bench = n => { const gl = renderer.getContext(), px = new Uint8Array(4); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t0) / n; }; window.__altaz = (ra, dec) => { const w = toWorld(radecVec(ra, dec)); return [Math.asin(w[1]) / D2R, Math.atan2(w[0], -w[2]) / D2R]; }; window.__sky = () => ({ SKY: { ...SKY }, faint: { ...faintNow }, K: SKY_K, gain: S.gain, adapt: adaptF }); window.__SAIL = SAIL; window.__setSail = setSail; window.__drawChart = drawChart; window.__chartPNG = () => { drawChart(); return chartC.toDataURL('image/png'); }; window.__dbg = () => ({ ocean: ocean.visible, prog: renderer.info.programs.length, calls: renderer.info.render.calls, oceanPos: ocean.position.toArray(), cam: camera.position.toArray(), far: camera.far, sky: oceanU.uHor.value.toArray() }); window.__lookYP = (y, p) => { look.yaw = y; look.pitch = p; }; window.__sailLines = () => sailLines();
 $('tWarp').onclick = () => { TR.warp = !TR.warp; $('tWarp').setAttribute('aria-pressed', TR.warp); };
 window.__camFwd = () => { const v = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); return [v.x, v.y, v.z]; }; window.__lines = () => travelLines(); window.S = S;
 window.__TR = TR; window.__flyTo = name => { const t = TR.targets.find(t => t.name.split('  ')[0] === name); if (t) { target = t; flyTo(t); } return !!t; };
@@ -2782,8 +3134,8 @@ async function skipToDusk() {                            // jump ahead to the ne
 // ---------- turning the view: the left stick turns the whole scene, any direction, by moving the XR reference space ----------
 let baseRef = null; const viewM = new THREE.Matrix4(), vTmp1 = new THREE.Matrix4(), vTmp2 = new THREE.Matrix4(), vTmp3 = new THREE.Matrix4();
 const vQ = new THREE.Quaternion(), vQ2 = new THREE.Quaternion(), vSide = new THREE.Vector3(), vPos = new THREE.Vector3(), vScl = new THREE.Vector3();
-renderer.xr.addEventListener('sessionstart', () => { baseRef = renderer.xr.getReferenceSpace(); viewM.identity(); });
-renderer.xr.addEventListener('sessionend', () => { baseRef = null; });
+renderer.xr.addEventListener('sessionstart', () => { baseRef = renderer.xr.getReferenceSpace(); viewM.identity(); try { baseRef.addEventListener('reset', onRefReset); } catch (e) {} });
+renderer.xr.addEventListener('sessionend', () => { baseRef = null; if (MENU.open) openMenu(false); });
 function turnView(yaw, pitch, frame) {            // radians: about your real up axis, and about your head's sideways axis
   if (!baseRef || !frame) return;
   const vp = frame.getViewerPose(baseRef); if (!vp) return;
@@ -2795,7 +3147,7 @@ function turnView(yaw, pitch, frame) {            // radians: about your real up
   viewM.premultiply(vTmp1); viewM.decompose(vPos, vQ, vScl);
   renderer.xr.setReferenceSpace(baseRef.getOffsetReferenceSpace(new XRRigidTransform({ x: vPos.x, y: vPos.y, z: vPos.z }, { x: vQ.x, y: vQ.y, z: vQ.z, w: vQ.w })));
 }
-function resetView() { if (!baseRef) return; viewM.identity(); renderer.xr.setReferenceSpace(baseRef); showHud(1.5); }
+function resetView() { if (!baseRef) return; viewM.identity(); renderer.xr.setReferenceSpace(baseRef); flash('View levelled'); }
 const stickCurve = v => Math.sign(v) * Math.max(0, (Math.abs(v) - 0.15) / 0.85) ** 1.6;
 
 // ---------- controllers ----------
@@ -2807,17 +3159,19 @@ function pollXR(dt, frame) {
   for (const src of s.inputSources) {
     const gp = src.gamepad; if (!gp) continue;
     const hand = src.handedness, ax = gp.axes, sx = ax[2] || 0, sy = ax[3] || 0;
-    const edge = i => { const k = hand + i, p = !!gp.buttons[i]?.pressed, e = p && !prevBtn[k]; prevBtn[k] = p; return e; };
+    if (MENU.open) { menuInput(src, gp, hand, frame, performance.now()); continue; }
+    for (const k of swallow) if (k.startsWith(hand) && !gp.buttons[+k.slice(hand.length)]?.pressed) swallow.delete(k);
+    const edge = i => { const k = hand + i, p = !!gp.buttons[i]?.pressed && !swallow.has(k), e = p && !prevBtn[k]; prevBtn[k] = p; return e; };
     const now = performance.now();
     // A: tap = panel, hold 0.8 s = enter/leave interstellar travel
     if (hand !== 'left') {
-      const a = !!gp.buttons[4]?.pressed;
+      const a = !!gp.buttons[4]?.pressed && !swallow.has('right4');
       if (a && !aDown) { aDown = now; aFired = false; }
-      if (a && !aFired && now - aDown > 800) { aFired = true; setTravel(!TR.on); }
+      if (a && !aFired && now - aDown > 800) { aFired = true; openMenu(!MENU.open); }
       if (!a && aDown) { if (!aFired) { if (now < helpUntil) helpUntil = hudUntil = 0; else showHud(20, true); } aDown = 0; }
       prevBtn['right4'] = a;
       // B: tap = clock speed, hold 0.8 s = board / leave Columbus's ship
-      const bb = !!gp.buttons[5]?.pressed;
+      const bb = !!gp.buttons[5]?.pressed && !swallow.has('right5');
       if (bb && !bDown) { bDown = now; bFired = false; }
       if (bb && !bFired && now - bDown > 800) { bFired = true; setSail(!SAIL.on); }
       if (!bb && bDown) { if (!bFired) { if (SAIL.on) cycleSailRate(); else if (!TR.on) { if (ANIM.active) animPlay(!ANIM.playing); else cycleSpeed(); } else $('tBig').click(); } bDown = 0; }
@@ -2828,15 +3182,21 @@ function pollXR(dt, frame) {
       else if (Math.abs(sx) > 0.15 || Math.abs(sy) > 0.15) turnView(stickCurve(sx) * 0.9 * dt, stickCurve(sy) * 0.9 * dt, frame);
       const lc = !!gp.buttons[3]?.pressed;
       if (lc && !lcDown) { lcDown = now; lcFired = false; }
-      if (lc && !lcFired && now - lcDown > 800) { lcFired = true; setToggle('adapt', !S.adapt); showHud(2); }
+      if (lc && !lcFired && now - lcDown > 800) { lcFired = true; setToggle('adapt', !S.adapt); }
       if (!lc && lcDown) { if (!lcFired) resetView(); lcDown = 0; }
       prevBtn['left3'] = lc;
+    }
+    if (hand === 'left') {                        // Y: tap = air glow / home / sailing aids, hold 0.8 s = interstellar travel
+      const yb = !!gp.buttons[5]?.pressed;
+      if (yb && !yDown) { yDown = now; yFired = false; }
+      if (yb && !yFired && now - yDown > 800) { yFired = true; if (!SAIL.on) setTravel(!TR.on); }
+      if (!yb && yDown) { if (!yFired) { if (SAIL.on) cycleSailAids(); else if (TR.on) goHome(); else setToggle('air', !S.air); } yDown = 0; }
+      prevBtn['left5'] = yb;
     }
     if (SAIL.on) {                                // sailing mapping
       if (hand === 'left') {
         if (edge(0)) setToggle('sound', !S.sound);
         if (edge(4)) toggleSailShow('chart');
-        if (edge(5)) cycleSailAids();
       } else {
         SAIL.rudder = Math.abs(sx) > 0.12 ? stickCurve(sx) * 3 : 0;
         if (Math.abs(sy) > 0.15) { S.gain = Math.min(4, Math.max(0.25, S.gain * Math.exp(-sy * dt * 1.3))); $('gain').value = Math.log(S.gain).toFixed(2); }
@@ -2851,7 +3211,6 @@ function pollXR(dt, frame) {
       if (hand === 'left') {
         TR.push -= gp.buttons[0]?.value || 0;
         if (edge(4)) flyTo(target);
-        if (edge(5)) goHome();
       } else {
         const v = gp.buttons[0]?.value || 0; TR.push += v;
         if (v > 0.05 && frame) {                  // fly where the right controller points
@@ -2859,8 +3218,8 @@ function pollXR(dt, frame) {
           if (pose) { const o = pose.transform.orientation; TR.aimW = tmpAim.set(0, 0, -1).applyQuaternion(new THREE.Quaternion(o.x, o.y, o.z, o.w)); }
           if (TR.auto) TR.auto = null;            // taking the controls cancels the autopilot
         }
-        if (Math.abs(sx) > 0.2) { setCruise(Math.exp(sx * dt * 2.2)); trT = performance.now(); }   // right stick ↔ cruise speed
-        if (Math.abs(sy) > 0.15) { S.gain = Math.min(4, Math.max(0.25, S.gain * Math.exp(-sy * dt * 1.3))); $('gain').value = Math.log(S.gain).toFixed(2); trT = performance.now(); }   // ↕ brightness
+        if (Math.abs(sx) > 0.2 && Math.abs(sx) > Math.abs(sy)) { setCruise(Math.exp(stickCurve(sx) * dt * 3.2)); trT = performance.now(); }   // right stick ↔ cruise speed
+        if (Math.abs(sy) > 0.15 && Math.abs(sy) >= Math.abs(sx)) { S.gain = Math.min(4, Math.max(0.25, S.gain * Math.exp(-sy * dt * 1.3))); $('gain').value = Math.log(S.gain).toFixed(2); trT = performance.now(); }   // ↕ brightness
         if (edge(3)) $('tWarp').click();
       }
       if (edge(1)) setToggle('lines', !S.lines);
@@ -2870,19 +3229,12 @@ function pollXR(dt, frame) {
     if (edge(1)) setToggle('ground', !S.ground);
     if (hand !== 'left' && edge(3)) nowTime();
     if (hand === 'left' && edge(4)) toggleTelescope();
-    if (hand === 'left') {                        // Y: tap = air glow, hold 0.8 s = next sky-light preset
-      const yb = !!gp.buttons[5]?.pressed;
-      if (yb && !yDown) { yDown = now; yFired = false; }
-      if (yb && !yFired && now - yDown > 800) { yFired = true; cycleSkyPreset(); }
-      if (!yb && yDown) { if (!yFired) setToggle('air', !S.air); yDown = 0; }
-      prevBtn['left5'] = yb;
-    }
     if (hand !== 'left') {
-      if (Math.abs(sx) > 0.15) {
+      if (Math.abs(sx) > 0.15 && Math.abs(sx) > Math.abs(sy) && !tel.on) {   // in the telescope the stick only zooms
         if (ANIM.active) setAnimRate(ANIM.speed * Math.exp(stickCurve(sx) * dt * 2.5));
         else { const r = Math.sign(sx) * ((Math.abs(sx) - 0.15) / 0.85) ** 2 * 3 * 3600; S.offset += r * dt * 1000; }
         showHud(2); }
-      if (Math.abs(sy) > 0.15) {
+      if (Math.abs(sy) > 0.15 && (tel.on || Math.abs(sy) >= Math.abs(sx))) {
         if (tel.on) { tel.fov = Math.min(10, Math.max(0.25, tel.fov * Math.exp(sy * dt * 1.4))); showHud(2); }
         else { S.gain = Math.min(4, Math.max(0.25, S.gain * Math.exp(-sy * dt * 1.3))); $('gain').value = Math.log(S.gain).toFixed(2); }
       }
@@ -2991,8 +3343,8 @@ renderer.setAnimationLoop((time, frame) => {
   starU.uTw.value = S.air ? 1 : 0;
   starU.uTime.value = (now / 1000) % 1000;
   starU.uFwd.value.set(0, 0, -1).applyQuaternion(camera.quaternion);
-  const mwSee = TR.on ? adaptF ** 1.5 : THREE.MathUtils.smoothstep(faintNow.m0, 4.2, 6.4) ** 1.5;   // the Milky Way fades with the faint stars
-  domeU.uMW.value = 0.22 * Math.sqrt(S.gain) * mwSee * (S.air && !TR.on ? 0.85 : 1) * (TR.on ? TR.expo : 1);
+  const mwSee = TR.on ? adaptF ** 1.5 * (1 - THREE.MathUtils.smoothstep(TR.dSun || 0, 300, 2000)) : THREE.MathUtils.smoothstep(faintNow.m0, 4.2, 6.4) ** 1.5;   // the Milky Way fades with the faint stars; far out, the galaxy model replaces it
+  domeU.uMW.value = 0.35 * Math.sqrt(S.gain) * mwSee * (S.air && !TR.on ? 0.85 : 1) * (TR.on ? TR.expo : 1);
   airU.uCity.value = SAIL.on ? 0 : 1;
   if (SAIL.on) sailRender(dt, now, c, xr);
   if (TR.on) { travelStep(dt, now, c); if (TR.on) updateWarp(dt, c); }
@@ -3029,11 +3381,14 @@ renderer.setAnimationLoop((time, frame) => {
     const expect = 1000 / ((vrInfo && vrInfo.s.frameRate) || 72);
     if (lastFrameT && now - lastFrameT > expect * 1.5) dropN++;            // a frame that missed its slot
     lastFrameT = now;
-    fpsN++; if (now - fpsT >= 1000) { fpsNow = fpsN * 1000 / (now - fpsT); dropNow = dropN; fpsN = dropN = 0; fpsT = now; }
-    hud.visible = now < hudUntil || now < helpUntil; if (hud.visible) drawHud(now);
+    fpsN++; if (now - fpsT >= 1000) { fpsNow = fpsN * 1000 / (now - fpsT); dropNow = dropN; fpsN = dropN = 0; fpsT = now;
+      // travel: if the headset keeps missing frames, draw fewer faint stars (and give them back once it keeps up)
+      if (TR.on) { const q = travelU.uCut.value; if (dropNow > 4) travelU.uCut.value = Math.min(6, q * 1.6); else if (dropNow === 0 && q > 1) travelU.uCut.value = Math.max(1, q / 1.15); } }
+    hud.visible = !MENU.open && (now < hudUntil || now < helpUntil); if (hud.visible) drawHud(now);
+    flashM.visible = !MENU.open && now < flashUntil;
     updateTravelPanel(now, xr); placeChart(now);
   }
-  else { trPanel.visible = false; if (now - domT > 500) { domT = now; updateDom(); } }
+  else { trPanel.visible = false; flashM.visible = false; if (MENU.open) openMenu(false); if (now - domT > 500) { domT = now; updateDom(); } }
 
   audioUpdate(dt, now);
   renderer.render(scene, camera);

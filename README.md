@@ -11,10 +11,11 @@ What it does, in brief:
 - **The real sky** for your place and time: 871,000 stars, the Milky Way, the planets, the Sun and the Moon, with names in English and Chinese.
 - **Realistic sky light:** moonlight, twilight, daylight and light pollution hide faint stars as they really do, using published models of sky brightness and human vision. Knobs let you turn moonlight and sunlight down.
 - **Your eyes adapt** to the dark over a few minutes, the way they do outdoors, so fainter stars fade in.
+- **A settings menu inside the headset:** time-lapse, sky light, set north and travel destinations without taking the headset off.
 - **Time-lapse:** play the sky between any two dates, from real time up to 100 years a second, and watch the planets wander or the pole drift with precession.
 - **A telescope** that zooms in on any part of the sky.
 - **A 3D Moon** built from NASA's lunar maps, with its real phase, libration and eclipses.
-- **Interstellar travel** through a 3D map of the stars, with an autopilot to any named star or planet.
+- **Interstellar travel** through a 3D map of the stars, out of the Milky Way to see it from above, and on to Andromeda, with an autopilot and a soundscape that changes as you go.
 - **A solar system** of textured 3D planets in their real positions, and an Earth with clouds, city lights and sun glint on the oceans.
 - **Sail with Columbus in 1492.** Cross the Atlantic on the *Santa María* by compass, dead reckoning and the stars.
 - **Sound:** crickets and wind on land; waves, creaking timber and canvas at sea.
@@ -35,11 +36,12 @@ All the screenshots below come from the desktop view of the page. In the headset
 8. [Sky light and the faintest stars](#sky-light-and-the-faintest-stars)
 9. [Time-lapse](#time-lapse)
 10. [Sound](#sound)
-11. [VR settings](#vr-settings)
-12. [Controls](#controls)
-13. [Files in this repo](#files-in-this-repo)
-14. [How it works](#how-it-works)
-15. [Data and credits](#data-and-credits)
+11. [The settings menu in VR](#the-settings-menu-in-vr)
+12. [VR settings](#vr-settings)
+13. [Controls](#controls)
+14. [Files in this repo](#files-in-this-repo)
+15. [How it works](#how-it-works)
+16. [Data and credits](#data-and-credits)
 
 ---
 
@@ -50,7 +52,7 @@ All the screenshots below come from the desktop view of the page. In the headset
 1. Put on the headset and open the **Quest Browser**.
 2. Go to `https://yuhengf.github.io/Stargazing/page_test.html`. The first visit downloads about 20 MB of star data. Later visits load from the browser's cache.
 3. Press **Enter VR**. Look around, or lie back and look straight up.
-4. Press **A** for a help panel that lists the buttons for the mode you're in.
+4. Press **A** for a help panel that lists the buttons for the mode you're in, and hold **A** for the settings menu.
 
 **On a computer**
 
@@ -65,7 +67,7 @@ The bottom bar controls lines, ground, air glow, night eyes, sound, time (−1 h
 ## The night sky
 
 - **Stars:** 15,500 stars down to magnitude 7 by eye, and 871,000 down to magnitude 11 when you zoom in. Each is drawn with its true colour and brightness. Bright stars twinkle slightly.
-- **Milky Way:** a soft glowing band across the sky.
+- **Milky Way:** a glowing band with its bright star clouds (Sagittarius, Scutum, Cygnus, Carina), dark lanes (the Great Rift, the Coalsack, the Pipe), and a warmer tint towards the centre. It fades with moonlight, twilight and light pollution.
 - **Sun, Moon and planets:** placed where they really are for the chosen date, time and place, computed with Astronomy Engine.
 - **Celestial pole:** with the lines on, an orange cross marks the point the sky turns around. Today Polaris sits beside it; in a time-lapse over thousands of years you can watch the pole leave Polaris behind.
 - **Constellations:** lines and names for all 88. Every name is in **English and Chinese** (for example 猎户座 Orion, 天狼 Sirius).
@@ -101,14 +103,14 @@ Press **Zoom to Moon** (key **M**) to fly in. On a computer the page loads an 8K
 
 ## Interstellar travel
 
-Press **Travel** (key **T**, or hold **A** in VR) and you lift off from 1.5 km above where you're standing. From there you fly through a true 3D map of the stars, built from the AT-HYG catalogue with distances from the Gaia space telescope.
+Press **Travel** (key **T**, or hold **Y** in VR) and you lift off from 1.5 km above where you're standing. From there you fly through a true 3D map of the stars, built from the AT-HYG catalogue with distances from the Gaia space telescope.
 
-- **Fly anywhere:** in VR, point the right controller and pull the trigger. Speed scales with distance, so a short hop to the Moon and a hundred-light-year jump both take seconds.
-- **Autopilot:** look at a star or planet and press **X** (key **G**). The autopilot flies you there and slows down to arrive.
+- **Fly anywhere:** in VR, point the right controller and pull the trigger. The right stick ↔ sets the cruise speed, from a walk up to about a million light years a second. Near anything, speed is capped by how close it is, so you can't overshoot a planet.
+- **Autopilot:** look at a star, planet or galaxy and press **X** (key **G**). The autopilot flies you there and slows down to arrive. A short hop to the Moon and a trip to Andromeda both take seconds.
 - **Approach a star and it grows smoothly:** first a brighter point, then a glow, then a disc with its true colour.
 - **Warp effect:** streaks of starlight at high speed (toggle with the right-stick click or **V**).
 - **Big stars:** enlarges every star so you can see the 3D shape of constellations from the side.
-- **Home:** press **Y** (key **H**) to fly back and land where you started.
+- **Home:** press **Y** (key **H**) to fly back to Earth, seen from space. Press it again there, without moving off, to land where you started and leave travel. Holding **Y** leaves travel at once.
 
 <p>
 <img src="docs/images/warp.jpg" width="49%" alt="Warp streaks on the way to Sirius">
@@ -118,6 +120,16 @@ Press **Travel** (key **T**, or hold **A** in VR) and you lift off from 1.5 km a
 *Left: warping toward Sirius. Right: arriving at Sirius, 8.6 light-years from the Sun.*
 
 From a distant star the familiar constellations come apart, because their stars lie at very different distances. Press **Grip** (key **L**) to draw the constellation lines in 3D and watch the shapes break up.
+
+**Beyond the star map.** The star catalogue reaches a few thousand light years. Further out, a model of the whole Milky Way takes over: a bar and bulge, four trailing spiral arms with the Sun between the Sagittarius and Perseus arms, blue young stars and pink star-forming regions along the arms, dark dust lanes, and globular clusters in the halo. The Large and Small Magellanic Clouds and the Andromeda Galaxy sit at their real distances and directions. Fly to them by looking at them and pressing **X**, or pick **Galactic centre**, **Above the Milky Way**, **Large Magellanic Cloud** or **Andromeda** in the settings menu.
+
+<p><img src="docs/images/milky_way_above.jpg" width="60%" alt="The Milky Way seen from 45,000 parsecs above its disc, with the Magellanic Clouds to the left"></p>
+
+*The Milky Way from above its disc, with the two Magellanic Clouds on the left.*
+
+**Sound of the voyage** (it turns on when you start travelling): a soft chord that changes with your distance from the Sun, warm among the planets, open in the outer solar system, sparse between the stars and vast out among the galaxies. A rush of air rises with your speed, and a glassy shimmer joins in above a light year a second. Each planet has its own voice as you pass close: Venus a thick warm drone, Earth a gentle chord, Mars a dusty wind, Jupiter a deep hum with a sweeping radio hiss, Saturn slow bell tones, Uranus and Neptune icy glass and cold wind. A star you fly close to adds a low roar, pitched by its colour.
+
+**Keeping the headset smooth.** Stars too faint to notice (fainter than about magnitude 8.5) aren't drawn, which cuts the work about sevenfold, and if the headset still starts dropping frames the page quietly draws fewer faint stars until it keeps up.
 
 ---
 
@@ -205,7 +217,7 @@ The page works out how bright the sky is in every direction, and from that which
 | Twilight and daylight hide faint stars | 100% is realistic; 0% lets you see stars in twilight and even by day |
 | Light pollution | None (21.7 mag/arcsec²), rural (Bortle 3), suburban (Bortle 5), bright suburb (Bortle 7) or city centre (Bortle 9) |
 
-In VR, hold **Y** (key **K** on a computer) to cycle between realistic, no moonlight, and no moon or sun light. **At sea with Columbus the sky is always realistic**, with no light pollution.
+In VR, the same switches are in the settings menu (hold **A**). On a computer, **K** cycles between realistic, no moonlight, and no moon or sun light. **At sea with Columbus the sky is always realistic**, with no light pollution.
 
 **Where the numbers come from:**
 
@@ -238,7 +250,7 @@ Open **Time-lapse** in the bottom bar to play the sky between two dates, looping
 
 Over thousands of years the pole moves with precession: Polaris is the pole star now, the pole passes through Cepheus around the year 6000, and it heads towards Deneb by 9999. The stars' own motions through space are not modelled, so constellation shapes stay fixed.
 
-In VR, set the window up on the page first. Then **B** plays and pauses, and the right stick ↔ changes the speed. On a computer, **P** plays and pauses, and **,** and **.** halve and double the speed.
+In VR, open the settings menu (hold **A**) for presets, play, pause and speed; **B** also plays and pauses, and the right stick ↔ changes the speed. On a computer, **P** plays and pauses, and **,** and **.** halve and double the speed.
 
 ---
 
@@ -253,9 +265,24 @@ Press **Sound** (key **S**, or the left trigger in VR). Sound comes from all aro
   - sails flap when you point too close to the wind
   - timbers creak as the ship rolls
   - surf grows louder as you near an island, with seabirds
-- **In space:** a low drone and a rush of motion that rises with speed.
+- **In space:** a chord that changes with your distance from the Sun, a rush that rises with speed, a voice for each planet you pass and a roar near stars (see [Interstellar travel](#interstellar-travel)).
 
 The page streams real recordings of crickets, wind and surf from Wikimedia Commons (see credits). If those can't load, it switches to synthesized sounds. Sound turns on automatically when you board the ship.
+
+---
+
+## The settings menu in VR
+
+Hold **A** to open a settings panel in front of you. Point at it with the right controller and pull the trigger to choose; press **B** or **A** to close it.
+
+<p><img src="docs/images/vr_menu.jpg" width="60%" alt="The settings menu inside the headset"></p>
+
+- **Time-lapse:** play and pause, slower and faster, stop, the four presets (tonight, this year, 100 years, pole drift), sky motion, loop and backwards.
+- **Sky light:** moonlight on or off, twilight and daylight on or off, and light pollution.
+- **View:** set north to where you're facing, night eyes, lines, ground and sound.
+- **Travel:** fly to the galactic centre, above the Milky Way, the Large Magellanic Cloud or Andromeda; fly home; leave travel.
+
+**After recentring the headset.** Holding the Oculus button to recentre turns the headset's idea of "forward", which turns the sky with it. If the browser reports by how much, the page turns the sky back automatically. If not, face the real north (or wherever you want north to be) and choose **Set north to where I face**. The Quest has no compass the page can read, so it can't find true north by itself.
 
 ---
 
@@ -282,16 +309,16 @@ In VR, press **A** to show what the headset actually granted (resolution, refres
 | | Night sky | Travel | Sailing |
 |---|---|---|---|
 | **Left stick** | Turn the view · click: level it · hold: night eyes | Turn the view · click: level | Turn the view · click: level |
-| **Right stick ↔** | Step time · during a time-lapse: its speed | Cruise speed | Steer port / starboard |
-| **Right stick ↕** | Brightness | Brightness | Brightness |
+| **Right stick ↔** | Step time · during a time-lapse: its speed · nothing in the telescope | Cruise speed | Steer port / starboard |
+| **Right stick ↕** | Brightness · in the telescope: zoom | Brightness | Brightness |
 | **Right-stick click** | | Warp effect | Skip to dusk / dawn |
 | **Right trigger** | Constellation lines | Fly where you point | Hold: quadrant (Polaris) |
 | **Left trigger** | Sound | Fly backwards | Sound |
 | **Grip** | Ground | 3D constellation lines | Constellation lines |
-| **A** | Panel and help · **hold: travel** | Hold: leave travel | |
+| **A** | Panel and help · **hold: settings menu** | Panel · hold: settings menu | Panel · hold: settings menu |
 | **B** | Time speed (time-lapse: play/pause) · **hold: sail** | Big stars | Clock speed · hold: leave the ship |
 | **X** | Telescope on what you look at | Autopilot to what you look at | Chart |
-| **Y** | Air glow · hold: sky light presets | Home | Compass rose → true position → off |
+| **Y** | Air glow · **hold: travel** | Home (again at Earth: land) · hold: leave travel | Compass rose → true position → off |
 
 ### Keyboard and mouse
 
