@@ -38,10 +38,11 @@ All the screenshots below come from the desktop view of the page. In the headset
 10. [Sound](#sound)
 11. [The settings menu in VR](#the-settings-menu-in-vr)
 12. [VR settings](#vr-settings)
-13. [Controls](#controls)
-14. [Files in this repo](#files-in-this-repo)
-15. [How it works](#how-it-works)
-16. [Data and credits](#data-and-credits)
+13. [Running on a PC](#running-on-a-pc)
+14. [Controls](#controls)
+15. [Files in this repo](#files-in-this-repo)
+16. [How it works](#how-it-works)
+17. [Data and credits](#data-and-credits)
 
 ---
 
@@ -302,9 +303,35 @@ Open **VR settings** before entering VR:
 | Render scale | 1.0 (Quest default) · native · 1.5 · 1.75 · 2.0 | Higher is sharper but takes more GPU time |
 | Refresh rate | 72 · 90 · 120 Hz | Higher is smoother; drop it if you see stutter |
 | Foveation | off · low · medium · high | Lowers resolution at the edges to save power |
-| Stars | 871,000 · 330,000 · 126,000 | Use fewer if travel stutters |
+| Detail level | Quest · PC | PC loads 2.55 million stars, a sharper galaxy and 3× the galaxy's stars (see [Running on a PC](#running-on-a-pc)) |
+| Stars | 2.55 million (PC only) · 871,000 · 330,000 · 126,000 | Use fewer if travel stutters |
 
-In VR, press **A** to show what the headset actually granted (resolution, refresh rate, foveation, frame drops).
+In VR, all of these are in the settings menu's **Headset** tab (hold **A**), with what the headset actually granted (resolution, refresh rate, foveation, frame drops).
+
+---
+
+## Running on a PC
+
+The same page can run on a Windows PC with the Quest connected by Link. The PC's graphics card draws everything and the headset only shows the picture, so there is far more power for stars.
+
+**What you need:** a Windows 10 or 11 PC (Link does not run on a Mac), a graphics card Meta supports for Link (it recommends an Nvidia RTX 20 series or AMD Radeon RX 6000 series or newer), and a good USB-C cable or Air Link over strong Wi-Fi. The cable keeps the tiniest stars sharpest.
+
+1. Install the **Meta Horizon Link** app on the PC, sign in and pair the Quest.
+2. In the app, go to **Settings > General** and next to **OpenXR Runtime** choose **Set Meta Horizon Link as active**. Chrome talks to headsets through OpenXR.
+3. Plug in the cable and turn on Link from the headset's Quick Settings.
+4. On the PC, open Chrome or Edge, go to the page, open **VR settings**, set **Detail level** to **PC**, and press **Enter VR**.
+
+If **Enter VR** doesn't appear or fails: in `chrome://flags` set **Force WebXR runtime** to OpenXR; if that isn't enough, close every Chrome window and start Chrome with `--disable-features=XRSandbox`. Some people get it working by making SteamVR the OpenXR runtime instead.
+
+**What PC detail adds**
+
+- **The whole AT-HYG catalogue:** 2.55 million stars instead of 871,000, down to about magnitude 12.5, with Gaia DR3 distances for 2.49 million of them. The extra 1.68 million arrive as two 17 MB files the first time you pick PC; they also show in the telescope from Earth.
+- **A sharper galaxy:** the Milky Way's disc texture at 4096 × 4096 (8.5 pc detail) and Andromeda's at 2048.
+- **Three times the galaxy's own stars:** about 920,000, so the bulge, arms and globular clusters are denser.
+
+Even at PC detail the page only hands the graphics card the stars that could be visible from where you are: about 80,000 from home and up to 350,000 deep in the galaxy. On the headset's own browser the PC option is switched off.
+
+Over Link, the refresh rate and resolution may come from the Link app's graphics settings for your headset rather than from the page. Link sends the picture as compressed video, so if tiny stars look soft, use the cable rather than Air Link.
 
 ---
 
@@ -352,6 +379,7 @@ The page loads its data files from the same folder, so keep them next to `page_t
 |---|---|
 | `page_test.html` | The whole app: code, bright-star catalogue and constellations (about 0.8 MB) |
 | `stars_athyg.txt` | 871,000 stars with 3D positions, brightness and colour (AT-HYG), base64 |
+| `stars_pc_1.txt`, `stars_pc_2.txt` | The rest of AT-HYG for PC detail: 1.68 million more stars, same layout, base64 |
 | `moon_color_4k.jpg`, `moon_color_8k.jpg`, `moon_normal_4k.jpg` | NASA CGI Moon Kit colour and relief maps |
 | `planet_*.jpg`, `saturn_ring.png` | Planet surface maps and Saturn's ring profile |
 | `earth_day_8k.txt`, `earth_night_4k.txt`, `earth_clouds_4k.txt` | Earth day, city-light and cloud maps (compressed KTX2 textures, base64) |
