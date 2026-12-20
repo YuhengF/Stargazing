@@ -60,7 +60,16 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
 .kv{display:flex;align-items:center;gap:10px}
 .kv input{flex:1;min-height:32px;padding:0;border:0;background:none;accent-color:var(--acc)}
 .kv b{min-width:3em;text-align:right;font-weight:500;color:var(--ink)}
-#skyInfo{font-size:12.5px;line-height:1.45;color:var(--dim);margin:0}
+#skyInfo,#animInfo{font-size:12.5px;line-height:1.45;color:var(--dim);margin:0}
+#animForm{width:min(400px,calc(100vw - 32px))}
+#animForm input[type=range]{min-height:30px;padding:0;border:0;background:none;accent-color:var(--acc)}
+#animForm input[type=datetime-local]{font-size:14px;padding:0 8px;color:var(--ink);color-scheme:dark}
+#animForm label b{font-weight:500;color:var(--ink)}
+#animForm .chk{display:flex;align-items:center;gap:8px}
+#animForm .chk input{min-height:0;width:18px;height:18px;accent-color:var(--acc)}
+#animForm .presets button{font-size:13px;padding:6px 10px;min-height:0}
+#aRateTicks{position:relative;display:block;height:14px}
+#aRateTicks i{position:absolute;top:0;transform:translateX(-50%);font:500 10.5px/1 system-ui,sans-serif;font-style:normal;color:var(--dim);white-space:nowrap}
 .pop{position:relative}
 .pop summary{display:flex;align-items:center;list-style:none}
 .pop summary::-webkit-details-marker{display:none}
@@ -101,6 +110,34 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
   <div class="grp bright"><label for="gain">Brightness</label>
     <span class="gwrap"><span id="magTicks" aria-hidden="true"></span><input id="gain" type="range" min="-1.4" max="1.4" step="0.05" value="0" aria-describedby="limTxt"></span>
     <span id="limTxt" title="The faintest stars you can see overhead right now, with this brightness setting">faintest mag 6.5</span></div>
+  <details id="animBox" class="pop">
+    <summary id="animSum">Time-lapse</summary>
+    <form id="animForm">
+      <div class="row">
+        <label style="flex:1">From<input id="aFrom" type="datetime-local" min="0001-01-01T00:00" max="9999-12-31T23:59"></label>
+        <label style="flex:1">To<input id="aTo" type="datetime-local" min="0001-01-01T00:00" max="9999-12-31T23:59"></label>
+      </div>
+      <div class="row presets"><button type="button" data-p="tonight">Tonight</button><button type="button" data-p="year">This year</button><button type="button" data-p="century">100 years</button><button type="button" data-p="pole">Pole drift to 9999</button></div>
+      <label>Speed <b id="aRateV">1 h/s</b>
+        <input id="aRate" type="range" min="0" max="1000" step="1" value="380">
+        <span id="aRateTicks" aria-hidden="true"></span>
+      </label>
+      <label>Sky motion
+        <select id="aMode">
+          <option value="auto">Auto: picks one of these by speed</option>
+          <option value="clock">True clock: the sky turns every day</option>
+          <option value="night">Same clock time each night</option>
+          <option value="fixed">Stars held still: watch the planets</option>
+        </select>
+      </label>
+      <label class="chk"><input id="aLoop" type="checkbox" checked> Loop</label>
+      <label class="chk"><input id="aBack" type="checkbox"> Play backwards</label>
+      <label class="chk"><input id="aDark" type="checkbox" checked> Dark sky while fast-forwarding (no flashing from the Sun and Moon)</label>
+      <label>Position <b id="aPosV"></b><input id="aPos" type="range" min="0" max="1000" step="1" value="0"></label>
+      <div class="row"><button type="button" id="aPlay">▶ Play</button><button type="button" id="aStop">■ Stop</button></div>
+      <p id="animInfo">Plays the sky between the two dates, looping. Up to 100 years per second. In VR: B plays and pauses, right stick ↔ changes speed. Over thousands of years the pole drifts with precession; the stars' own motions are not modelled.</p>
+    </form>
+  </details>
   <details id="skyBox" class="pop">
     <summary>Sky light</summary>
     <form id="skyForm">
@@ -115,7 +152,7 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
           <option value="city">City centre · Bortle 9 (17.8)</option>
         </select>
       </label>
-      <p id="skyInfo">100% is realistic. The sky's brightness follows Schaefer's model (1998), with moonlight from Krisciunas &amp; Schaefer (1991); the faintest star you can see against it follows Schaefer (1990). The brightness slider works like keener or duller eyes: each step on its scale is one magnitude. At sea with Columbus the sky is always realistic. In VR, hold Y to switch between realistic, no moonlight, and no moon or sun light.</p>
+      <p id="skyInfo">100% is realistic. The sky's brightness and the faintest star you can see against it follow Brad Schaefer's VISLIMIT program (Sky &amp; Telescope, May 1998), with moonlight from Krisciunas &amp; Schaefer (1991). The brightness slider is your eyesight, from 20/40 to 20/10; each step on its scale is one magnitude. At sea with Columbus the sky is always realistic. In VR, hold Y to switch between realistic, no moonlight, and no moon or sun light.</p>
     </form>
   </details>
   <details id="placeBox" class="pop">
@@ -238,9 +275,10 @@ function mul3(a, b) {
 }
 
 // Full rotation: Yaw * Horizon(lat) * Rz(-LST) * Precession
-function skyRotation(ms, latDeg, lonDeg, yawDeg = 0) {
+// msG (optional): the moment whose Earth rotation to use, for time-lapses that hold the stars still or keep the clock time
+function skyRotation(ms, latDeg, lonDeg, yawDeg = 0, msG = ms) {
   const jd = julianDate(ms);
-  const lst = (gmstDeg(jd) + lonDeg) * D2R;
+  const lst = (gmstDeg(julianDate(msG)) + lonDeg) * D2R;
   const p = latDeg * D2R, cp = Math.cos(p), sp = Math.sin(p);
   const c = Math.cos(-lst), s = Math.sin(-lst);
   const Rz = [c, -s, 0, s, c, 0, 0, 0, 1];
@@ -344,15 +382,15 @@ void main(){
   float bd = uDD * sc * (scatF(cs, 0.0007) * uC4 + 440000.0 * (1.0 - uC4));                       // daylight
   float bt = uTT * p10(0.063662 * acos(cz) / max(uK, 0.05)) * (1.7453293 / (acos(cs) + 1e-4)) * sc;  // twilight
   float B = uBN * vr * kx + uLP * vr + min(bd, bt) + uMM * sc * (scatF(cm, 0.0005) * uC3 + 440000.0 * (1.0 - uC3));
-  // faintest star the eye can see against it (Schaefer 1990): rods once dark-adapted, cones otherwise
-  float sb = sqrt(B), mRod = 8.68 - 5.0 * lg10(1.0 + 0.158 * sb), mCone = 4.305 - 5.0 * lg10(1.0 + 0.001587 * sb);
+  // faintest star the eye can see against it (Schaefer 1990; VISLIMIT 1998): rods once dark-adapted, cones otherwise
+  float sb = sqrt(B), mRod = 7.93 - 5.0 * lg10(1.0 + 0.112202 * sb), mCone = 4.305 - 5.0 * lg10(1.0 + 0.001122 * sb);
   float eye = mCone + max(0.0, mRod - mCone) * uAdapt;
-  float q = mRod > mCone ? 1.2 : 1.0;                                    // the air dims the star too
+  float q = 1.0;                                                         // the air dims the star too (VISLIMIT's DM)
   // looked at dead-on, the faintest stars fade: the centre of the eye has no rods
   float m = aMag + q * uKs * X - zoomG + uAV * faint * 0.5 * (1.0 - smoothstep(0.03, 0.08, ecc));
   float lim = eye + uGainL;
   float vis = smoothstep(lim + 0.25, lim - 0.5, m);
-  float ref = 6.5 + uGainL - q * uKs + (1.0 - smoothstep(2.5, 6.0, eye)) * (eye - 6.84);   // in a bright sky the eye's exposure follows it
+  float ref = 6.5 + uGainL - q * uKs + (1.0 - smoothstep(2.5, 6.0, eye)) * (eye - 6.48);   // in a bright sky the eye's exposure follows it
   // twinkling: stronger through the thick air near the horizon
   float air = 1.0 - smoothstep(0.0, 0.7, d.y);
   float amp = uTw * aTw * (0.04 + 0.5 * air * air);
@@ -386,7 +424,8 @@ const starMat = new THREE.ShaderMaterial({ uniforms: starU, vertexShader: STAR_V
 // ---------- sky light: how moonlight, twilight, daylight and light pollution hide faint stars ----------
 // Sky brightness (nanolamberts, V band) after Schaefer, "To the visual limits", Sky & Telescope 95(5), 1998,
 // whose moonlight term is Krisciunas & Schaefer, PASP 103, 1033 (1991). The faintest star the eye can see against
-// that sky follows Schaefer, PASP 102, 212 (1990): Hecht's threshold law, rods when dark-adapted, cones otherwise.
+// that sky follows Schaefer, PASP 102, 212 (1990) as coded in his VISLIMIT.BAS (S&T May 1998): Hecht's threshold law,
+// rods below 1500 nL, cones above; here rods only once your eyes are dark-adapted. Brightness = the Snellen acuity term.
 // The star shader evaluates the same formulas per star; skyAt() mirrors them on the CPU for the readouts.
 let SKY_K = 0.2;                                 // V-band extinction, mag per air mass: 0.20 a good clear night, 0.25 humid sea air
 const NL = 1 / 1.11e-15;                         // Schaefer's brightness units -> nanolamberts
@@ -400,9 +439,9 @@ const airX = c => { c = Math.max(c, 0); return 1 / (c + 0.025 * Math.exp(-11 * c
 const scatF = (c, soft) => { const r = Math.acos(Math.min(1, Math.max(-1, c))) + 1e-4; return 18886.28 / (r * r + soft) + 10 ** (6.15 - r * 1.43239) + 229086.77 * (1.06 + c * c); };
 const lpNl = k => LP_SQM[k] ? Math.max(0, nlFromSqm(LP_SQM[k]) - nlFromSqm(21.68)) : 0;   // light added above the natural sky
 // per-frame terms that don't depend on where in the sky you look
-function setSkyLight(sunW, moonW, ecl, sea) {
+function setSkyLight(sunW, moonW, ecl, sea, noSun, noMoon) {
   SKY_K = sea ? 0.25 : 0.2;
-  const moonK = sea ? 1 : SKY.moon, sunK = sea ? 1 : SKY.sun, sunS = sunK * Math.max(ecl, 1e-4);
+  const moonK = sea ? 1 : noMoon ? 0 : SKY.moon, sunK = sea ? 1 : noSun ? 0 : SKY.sun, sunS = sunK * Math.max(ecl, 1e-4);
   const as = Math.asin(Math.max(-1, Math.min(1, sunW[1]))) / D2R;
   skyP.sunAlt = as; skyP.moonAlt = Math.asin(Math.max(-1, Math.min(1, moonW[1]))) / D2R;
   skyP.tt = 10 ** (-6.724 + 0.4 * as) * NL * sunS;                 // twilight
@@ -427,8 +466,8 @@ function skyAt(d) {
 const sunWv = [0, -1, 0], moonWv = [0, -1, 0];
 // faintest star (V, above the atmosphere's extinction) against brightness B: rods once dark-adapted, cones otherwise
 function eyeLimit(B, adapt) {
-  const sb = Math.sqrt(B), rod = 8.68 - 5 * Math.log10(1 + 0.158 * sb), cone = 4.305 - 5 * Math.log10(1 + 0.001587 * sb);
-  return { eye: cone + Math.max(0, rod - cone) * adapt, rod, cone, q: rod > cone ? 1.2 : 1.0 };
+  const sb = Math.sqrt(B), rod = 7.93 - 5 * Math.log10(1 + 0.112202 * sb), cone = 4.305 - 5 * Math.log10(1 + 0.001122 * sb);   // -16.57 - 2.5 log TH
+  return { eye: cone + Math.max(0, rod - cone) * adapt, rod, cone, q: 1 };
 }
 // the readout: faintest star overhead now, without and with the brightness setting, and what limits it
 function faintestNow() {
@@ -438,7 +477,7 @@ function faintestNow() {
   const big = Math.max(s.sun, s.moon, s.lp);
   if (big > 0.6 * s.nat) cause = big === s.sun ? (skyP.sunAlt > -0.8 ? 'daylight' : 'twilight') : big === s.moon ? 'moonlight' : 'light pollution';
   if (full.eye - e.eye > 0.3) cause = `eyes still adapting (${Math.round(adaptF * 100)}%)`;
-  return { m0, m: m0 + 2.5 * Math.log10(S.gain), cause, sqm: sqmFromNl(s.B) };
+  return { m0, m: m0 + 2.5 * Math.log10(S.gain), cause, sqm: sqmFromNl(s.B), snellen: Math.round(20 / Math.sqrt(S.gain)) };   // brightness ↔ 5·log10(Snellen ratio)
 }
 
 
@@ -684,7 +723,7 @@ const targets = NAMED.map(([ra, dec, m, name, sub, zh]) => ({ v: radecVec(ra, de
 const ZH = { Sun: '太阳', Moon: '月球', Mercury: '水星', Venus: '金星', Mars: '火星', Jupiter: '木星', Saturn: '土星' };
 const bodyT = {};
 for (const n of ['Sun', 'Moon', ...PLANETS.map(p => p[0])]) { bodyT[n] = { v: [0, 0, -1], name: n + '  ' + ZH[n], sub: '' }; if (Astro) targets.push(bodyT[n]); }
-const sunLocal = [0, 0, -1], moonLocalDir = [0, 0, 1];
+const sunLocal = [0, 0, -1], moonLocalDir = [0, 0, 1], planetMag = [30, 30, 30, 30, 30];
 let lastBodyMs = NaN, lastBodyKey = '';
 
 function updateBodies(ms) {
@@ -697,7 +736,7 @@ function updateBodies(ms) {
   const pos = pGeo.attributes.position, mag = pGeo.attributes.aMag;
   PLANETS.forEach(([n], i) => {
     const v = radec(n), m = Astro.Illumination(n, date).mag;
-    pos.setXYZ(i, v[0] * R_STAR, v[1] * R_STAR, v[2] * R_STAR); mag.setX(i, m);
+    pos.setXYZ(i, v[0] * R_STAR, v[1] * R_STAR, v[2] * R_STAR); mag.setX(i, m); planetMag[i] = m;
     Object.assign(bodyT[n], { v, sub: 'planet 行星 · mag ' + m.toFixed(1) });
   });
   pos.needsUpdate = mag.needsUpdate = true;
@@ -824,25 +863,29 @@ async function buildTextLabels() {
 buildTextLabels();
 
 // ---------- VR HUD panel ----------
-const hudC = document.createElement('canvas'); hudC.width = 1024; hudC.height = 660;
+const hudC = document.createElement('canvas'); hudC.width = 1024; hudC.height = 760;
 const hudTex = new THREE.CanvasTexture(hudC); hudTex.minFilter = THREE.LinearFilter; hudTex.generateMipmaps = false;
-const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.6445), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, depthTest: false, depthWrite: false }));
+const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.7422), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, depthTest: false, depthWrite: false }));
 hud.renderOrder = 10; hud.visible = false; scene.add(hud);
 let hudUntil = 0, helpUntil = 0, hudKey = '', hudDrawT = 0;
 const SAIL_HELP = ['Right stick ↔ steer (port/starboard) · ↕ brightness · hold right trigger: quadrant', 'X: chart · Y: compass rose / true position · B: clock speed · R-click: skip to dusk/dawn',
   'Left stick: turn the view (click to level) · Grip: constellation lines · hold B: leave the ship'];
 const HELP = ['Right trigger: lines · Grip: ground · Right stick ↔ time ↕ brightness', 'A: panel · hold A: interstellar travel · hold B: sail with Columbus, 1492',
-  'X: telescope on what you look at · left stick aims · right stick ↕ zooms', 'Left stick: turn the view · click: level it · hold: night eyes', 'Left trigger: sound · Y: air glow · hold Y: sky light (realistic / no moonlight / no moon or sun light)'];
+  'X: telescope on what you look at · left stick aims · right stick ↕ zooms', 'Left stick: turn the view · click: level it · hold: night eyes', 'Left trigger: sound · Y: air glow · hold Y: sky light presets', 'Time-lapse (set up on the page): B play/pause · right stick ↔ speed'];
 const adaptLine = () => S.adapt && adaptF < 0.97 ? `Eyes adapting to the dark · ${Math.round(adaptF * 100)}%` : '';
 function drawHud(now) {
   const help = now < helpUntil, rows = SAIL.on ? sailLines().map((l, i) => [l, i ? 30 : 38, i ? 500 : 600, i ? (i > 2 ? '#ffc46b' : '#aab6d2') : '#eef1f8'])
     : TR.on ? [[travelLines()[0], 40, 600, '#eef1f8'], [travelLines()[1], 32, 500, '#aab6d2']]
-    : [[statusTime(), 46, 600, '#eef1f8'], [statusPlace(), 34, 500, '#aab6d2']];
+    : [[statusTime(true), 46, 600, '#eef1f8'], [statusPlace(), 34, 500, '#aab6d2']];
   if (adaptLine()) rows.push([adaptLine(), 32, 500, '#d2c493']);
   if (!TR.on && (now < gainShowT || help)) {
     if (now < skyMsgT) rows.push([skyMsg, 32, 600, '#ffd38a']);
     rows.push([faintLine(), 30, 500, '#cfe3ff']);
     if (now < gainShowT) rows.push(['scale ' + faintNow.m0.toFixed(1) + ' ' + S.gain.toFixed(2), 40, 500, '#cfe3ff', 'scale']);
+  }
+  if (animOn()) {
+    rows.push([`${ANIM.playing ? '▶' : '❚❚'}  Time-lapse ${fmtRate(ANIM.speed)}${ANIM.back ? ' backwards' : ''}  ·  ${MODE_NAME[animMode()]}`, 30, 600, '#9fd8f0']);
+    rows.push(['progress ' + Math.round((ANIM.t - ANIM.a) / Math.max(1, ANIM.b - ANIM.a) * 300), 40, 500, '#9fd8f0', 'progress']);
   }
   if (tel.on) rows.push([`Telescope ${Math.round(26 / tel.fov)}×  ·  ${tel.fov < 1 ? tel.fov.toFixed(2) : tel.fov.toFixed(1)}° field`, 32, 500, '#9fd8f0']);
   if (SAIL.on && now < SAIL.toastT) rows.push([SAIL.toast.slice(0, 92), 27, 500, '#ffd38a']);
@@ -850,12 +893,14 @@ function drawHud(now) {
   const key = rows.map(r => r[0]).join('|');
   if (key === hudKey || (now - hudDrawT < 250 && hudKey)) return;   // each redraw re-uploads the panel, so keep them rare
   hudKey = key; hudDrawT = now;
-  const x = hudC.getContext('2d'); x.clearRect(0, 0, 1024, 660);
+  const x = hudC.getContext('2d'); x.clearRect(0, 0, 1024, 760);
   const hgt = 40 + rows.reduce((s, r) => s + r[1] * 1.45, 0);
-  x.fillStyle = 'rgba(7,11,24,.86)'; x.beginPath(); x.roundRect(4, 4, 1016, Math.min(652, hgt), 28); x.fill();
+  x.fillStyle = 'rgba(7,11,24,.86)'; x.beginPath(); x.roundRect(4, 4, 1016, Math.min(752, hgt), 28); x.fill();
   let y = 30; for (const r of rows) {
     if (r[4] === 'scale') drawMagScale(x, 36, y, 952, r[1]);
-    else { x.font = `${r[2]} ${r[1]}px ${FONT}`; x.fillStyle = r[3]; x.textBaseline = 'top'; x.fillText(r[0], 36, y); }
+    else if (r[4] === 'progress') drawAnimBar(x, 36, y, 952, r[1]);
+    else { let px = r[1]; x.font = `${r[2]} ${px}px ${FONT}`; const w = x.measureText(r[0]).width; if (w > 952) { px = Math.floor(px * 952 / w); x.font = `${r[2]} ${px}px ${FONT}`; }   // long rows shrink to fit
+      x.fillStyle = r[3]; x.textBaseline = 'top'; x.fillText(r[0], 36, y + (r[1] - px) * 0.5); }
     y += r[1] * 1.45; }
   hudTex.needsUpdate = true;
 }
@@ -867,6 +912,15 @@ function drawMagScale(x, x0, y0, w, h) {       // the brightness range as a bar,
   x.strokeStyle = '#ffc46b'; x.beginPath(); x.moveTo(x0 + 0.5 * w, yb - 6); x.lineTo(x0 + 0.5 * w, yb + 6); x.stroke();
   x.fillStyle = '#ffc46b'; x.beginPath(); x.moveTo(x0 + t * w, yb + 4); x.lineTo(x0 + t * w - 11, yb + 22); x.lineTo(x0 + t * w + 11, yb + 22); x.closePath(); x.fill();
   x.textAlign = 'left'; x.textBaseline = 'top';
+}
+function drawAnimBar(x, x0, y0, w, h) {        // the time-lapse window as a bar, start and end dates under it
+  const f = (ANIM.t - ANIM.a) / Math.max(1, ANIM.b - ANIM.a), yb = y0 + h * 0.3;
+  const lab = ms => { const span = ANIM.b - ANIM.a, d = new Date(ms); return span > 3 * YEAR_MS ? String(d.getFullYear()) : span > 3 * DAY_MS ? d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+  x.lineCap = 'round'; x.lineWidth = 6; x.strokeStyle = 'rgba(159,216,240,.3)'; x.beginPath(); x.moveTo(x0, yb); x.lineTo(x0 + w, yb); x.stroke();
+  x.strokeStyle = '#9fd8f0'; x.beginPath(); x.moveTo(x0, yb); x.lineTo(x0 + f * w, yb); x.stroke();
+  x.fillStyle = '#eef1f8'; x.beginPath(); x.arc(x0 + f * w, yb, 10, 0, 7); x.fill();
+  x.font = `500 ${Math.round(h * 0.6)}px ${FONT}`; x.fillStyle = '#aab6d2'; x.textBaseline = 'top';
+  x.textAlign = 'left'; x.fillText(lab(ANIM.a), x0, yb + 14); x.textAlign = 'right'; x.fillText(lab(ANIM.b), x0 + w, yb + 14); x.textAlign = 'left';
 }
 function placeHud() {                            // just below where you're looking, even straight up while lying down
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -887,16 +941,26 @@ const simMs = () => Date.now() + S.offset;
 function fmtOffset(ms) {
   const a = Math.abs(ms), sign = ms < 0 ? '−' : '+';
   if (a < 60000 && S.speed === 1) return 'live';
+  if (a >= 365.25 * 864e5) { const y = a / (365.25 * 864e5); return sign + (y >= 10 ? Math.round(y).toLocaleString() : y.toFixed(1)) + ' years'; }
   const d = Math.floor(a / 864e5), h = Math.floor(a % 864e5 / 36e5), m = Math.round(a % 36e5 / 6e4);
   return sign + (d ? d + ' d ' : '') + (d || h ? h + ' h ' : '') + (d ? '' : m + ' min');
 }
 const SPEEDS = [1, 60, 600, 3600], SPEED_NAME = { 1: 'real time', 60: '1 min/s', 600: '10 min/s', 3600: '1 h/s' };
 function cycleSpeed() { S.speed = SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % SPEEDS.length]; $('speed').value = String(S.speed); showHud(2.5); }
-const statusTime = () => new Date(simMs()).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + '  ·  ' + fmtOffset(S.offset) + (S.speed > 1 ? '  ·  ' + SPEED_NAME[S.speed] : '');
+const statusTime = (hud) => {
+  const d = new Date(simMs());
+  if (animOn()) {
+    const m = animMode(), date = d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    return (m === 'clock' ? d.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+      : m === 'night' ? `${date}  ·  sky at ${placeClock(ANIM.a)} each night` : `${date}  ·  stars held still`)
+      + (hud ? '' : `  ·  ${ANIM.playing ? '▶' : '❚❚'} ${fmtRate(ANIM.speed)}`);
+  }
+  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + '  ·  ' + fmtOffset(S.offset) + (S.speed > 1 ? '  ·  ' + SPEED_NAME[S.speed] : '');
+};
 const statusPlace = () => `${S.place} · ${Math.abs(S.lat).toFixed(2)}° ${S.lat >= 0 ? 'N' : 'S'}, ${Math.abs(S.lon).toFixed(2)}° ${S.lon >= 0 ? 'E' : 'W'}`;
 let domKey = '';
 function updateDom() {
-  updateMagScale(performance.now());
+  updateMagScale(performance.now()); animUI();
   if (TR.on) { const [a, b] = travelLines(), k2 = a + ' · ' + b; if (k2 !== domKey) { $('where').textContent = a; $('tInfo').textContent = b; domKey = k2; } return; }
   if (SAIL.on) { const k3 = 'Aboard the Santa María · ' + shipTime(); if (k3 !== domKey) { $('where').textContent = k3; domKey = k3; } return; }   // no true position here
   const k = statusPlace() + ' · ' + statusTime() + (adaptLine() ? ' · eyes ' + Math.round(adaptF * 100) + '%' : '');
@@ -1083,20 +1147,136 @@ function setSound(on) {
   if (on) { AUD.ctx.resume(); AUD.listener.setMasterVolume(0.95); } else { AUD.listener.setMasterVolume(0); AUD.ctx.suspend(); }
 }
 for (const k in btn) btn[k].addEventListener('click', () => setToggle(k, !S[k]));
-const shiftTime = h => { S.offset += h * 36e5; showHud(2.5); };
-const nowTime = () => { S.offset = 0; S.speed = 1; $('speed').value = '1'; $('vrnote').textContent = ''; showHud(2.5); };
+const shiftTime = h => { if (ANIM.active) { ANIM.t = Math.min(ANIM.b, Math.max(ANIM.a, ANIM.t + h * 36e5)); animUI(); } else S.offset += h * 36e5; showHud(2.5); };
+const nowTime = () => { if (ANIM.active) animStop(); S.offset = 0; S.speed = 1; $('speed').value = '1'; $('vrnote').textContent = ''; showHud(2.5); };
 $('tBack').onclick = () => shiftTime(-1);
 $('tFwd').onclick = () => shiftTime(1);
 $('tNow').onclick = nowTime;
-$('speed').onchange = e => { S.speed = +e.target.value; };
+$('speed').onchange = e => { if (ANIM.active) animStop(); S.speed = +e.target.value; };
+
+// ---------- time-lapse: play the sky between two dates, from real time up to 100 years a second ----------
+const DAY_MS = 864e5, SID_MS = 86164090.5, YEAR_MS = 365.25 * DAY_MS, RATE_MAX = 100 * YEAR_MS / 1000;   // rates: sky seconds per real second
+const ANIM = { active: false, playing: false, t: 0, a: 0, b: 0, speed: 600, back: false, loop: true, mode: 'auto', dark: true };
+const rateFromV = v => 10 ** (v / 1000 * Math.log10(RATE_MAX));
+const vFromRate = r => Math.round(1000 * Math.log10(Math.max(1, r)) / Math.log10(RATE_MAX));
+function fmtRate(r) {
+  if (r < 1.5) return 'real time';
+  for (const [u, one, many] of [[YEAR_MS / 1000, 'year', 'years'], [30.44 * 86400, 'month', 'months'], [7 * 86400, 'week', 'weeks'], [86400, 'day', 'days'], [3600, 'h', 'h'], [60, 'min', 'min'], [1, '×', '×']])
+    if (r >= u * 0.995) { const n = r / u, v = n >= 10 ? Math.round(n) : Math.round(n * 10) / 10; return u === 1 ? `${v}×` : `${v} ${v === 1 ? one : many}/s`; }
+}
+// how the sky moves between frames: the true clock spins it once a day, which turns to a blur at high speed
+const animMode = () => ANIM.mode !== 'auto' ? ANIM.mode : ANIM.speed <= 6 * 3600 ? 'clock' : ANIM.speed <= 2 * YEAR_MS / 1000 ? 'night' : 'fixed';
+const MODE_NAME = { clock: 'true clock', night: 'same clock time each night', fixed: 'stars held still' };
+const GMST_F = { clock: 1, night: (DAY_MS - SID_MS) / DAY_MS, fixed: 0 };    // share of Earth's turning that the sky shows
+const animOn = () => ANIM.active && !SAIL.on && !TR.on;
+const gmstMs = ms => animOn() ? ANIM.a + (ms - ANIM.a) * GMST_F[animMode()] : ms;
+// keep the Sun and Moon from lighting the sky when they would flash it on and off (and always above 6 h/s if asked)
+function animDarkNow() {
+  if (!animOn() || !ANIM.playing) return [false, false];
+  const m = animMode(), r = ANIM.speed, per = m === 'clock' ? [86400, 89400] : m === 'night' ? [YEAR_MS / 1000, 29.53 * 86400] : [YEAR_MS / 1000, 27.32 * 86400];
+  const asked = ANIM.dark && r > 6 * 3600;
+  return [asked || r / per[0] > 2, asked || r / per[1] > 2];
+}
+// bodies that jump more than ~12° between frames are hidden: a scatter of dots helps no one
+const BODY_RATE = { Sun: 0.986, Moon: 13.2, Mercury: 1.4, Venus: 1.2, Mars: 0.52, Jupiter: 0.083, Saturn: 0.034 };   // typical motion, °/day
+function animHidden(dt) {
+  const out = {}; if (!animOn() || !ANIM.playing) return out;
+  const days = ANIM.speed * Math.max(dt, 1 / 120) / 86400;
+  for (const k in BODY_RATE) out[k] = BODY_RATE[k] * days > 12;
+  return out;
+}
+const pad = (n, w = 2) => String(n).padStart(w, '0');
+const toLocalInput = ms => { const d = new Date(ms); return `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const fromLocalInput = v => { const m = /^(\d{4,6})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(v || ''); if (!m) return NaN; const d = new Date(2000, 0, 1); d.setFullYear(+m[1], +m[2] - 1, +m[3]); d.setHours(+m[4], +m[5], 0, 0); return d.getTime(); };
+// clock times at the sky's own place (local mean solar time from its longitude), so 'night' is night wherever you are
+const placeOff = ms => { const tz = -new Date(ms).getTimezoneOffset() / 60, sol = S.lon / 15; return (Math.abs(tz - sol) < 2 ? tz : sol) * 36e5; };
+const placeClock = ms => { const tz = -new Date(ms).getTimezoneOffset() / 60, own = Math.abs(tz - S.lon / 15) < 2; return new Date(ms + placeOff(ms)).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }) + (own ? '' : ' solar time'); };
+const atClock = (ms, h) => { const off = placeOff(ms), d = new Date(ms + off); d.setUTCHours(h, 0, 0, 0); return d.getTime() - off; };
+const yearStart = (y, h = 0) => { const d = new Date(Date.UTC(2000, 0, 1)); d.setUTCFullYear(y, 0, 1); d.setUTCHours(h, 0, 0, 0); return d.getTime() - placeOff(d.getTime()); };
+const T_MIN = fromLocalInput('0001-01-01T00:00'), T_MAX = fromLocalInput('9999-12-31T23:59');
+const clampT = t => Math.min(T_MAX, Math.max(T_MIN, t));
+function readWindow() {
+  let a = fromLocalInput($('aFrom').value), b = fromLocalInput($('aTo').value);
+  if (!isFinite(a)) a = ANIM.a; if (!isFinite(b)) b = ANIM.b;
+  a = clampT(a); b = clampT(b);
+  if (b < a) [a, b] = [b, a];
+  if (b - a < 60e3) { b = Math.min(T_MAX, a + DAY_MS); a = Math.min(a, b - DAY_MS); }
+  ANIM.a = a; ANIM.b = b; ANIM.t = Math.min(b, Math.max(a, ANIM.t));
+  $('aFrom').value = toLocalInput(a); $('aTo').value = toLocalInput(b);
+}
+const saveAnim = () => { try { localStorage.setItem('vrsky-anim', JSON.stringify({ a: ANIM.a, b: ANIM.b, speed: ANIM.speed, back: ANIM.back, loop: ANIM.loop, mode: ANIM.mode, dark: ANIM.dark })); } catch (e) {} };
+let animKey = '';
+function animUI(force) {
+  const k = [ANIM.active, ANIM.playing, Math.round(ANIM.speed), ANIM.a, ANIM.b, ANIM.back, animMode(), Math.round((ANIM.t - ANIM.a) / Math.max(1, ANIM.b - ANIM.a) * 1000)].join();
+  if (k === animKey && !force) return; animKey = k;
+  $('aRateV').textContent = fmtRate(ANIM.speed) + (ANIM.mode === 'auto' ? ' · ' + MODE_NAME[animMode()] : '');
+  if (document.activeElement !== $('aRate')) $('aRate').value = vFromRate(ANIM.speed);
+  $('aPlay').textContent = ANIM.playing ? '❚❚ Pause' : '▶ Play';
+  $('animSum').textContent = ANIM.active ? (ANIM.playing ? '▶ ' : '❚❚ ') + fmtRate(ANIM.speed) : 'Time-lapse';
+  $('animBox').querySelector('summary').setAttribute('aria-pressed', ANIM.active);
+  const f = (ANIM.t - ANIM.a) / Math.max(1, ANIM.b - ANIM.a);
+  if (document.activeElement !== $('aPos')) $('aPos').value = Math.round(f * 1000);
+  $('aPosV').textContent = ANIM.active ? new Date(ANIM.t).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+}
+function animPlay(on) {
+  readWindow();
+  if (!ANIM.active) {
+    ANIM.active = true; const t = simMs();
+    ANIM.t = t >= ANIM.a && t <= ANIM.b ? t : ANIM.back ? ANIM.b : ANIM.a;
+    S.speed = 1; $('speed').value = '1';
+  }
+  if (on && !ANIM.loop && (ANIM.back ? ANIM.t <= ANIM.a : ANIM.t >= ANIM.b)) ANIM.t = ANIM.back ? ANIM.b : ANIM.a;   // play again from the start
+  ANIM.playing = on; lastBodyMs = NaN; animUI(true); saveAnim(); showHud(3);
+}
+function animStop() { ANIM.active = false; ANIM.playing = false; lastBodyMs = NaN; animUI(true); showHud(2.5); }
+function setAnimRate(r) { ANIM.speed = Math.min(RATE_MAX, Math.max(1, r)); animUI(); saveAnim(); }
+const PRESETS = {
+  tonight() {                                    // this evening's sunset to the next sunrise, at your place
+    const t = simMs(), obs = Astro && new Astro.Observer(S.lat, S.lon, 0);
+    const set = Astro && Astro.SearchRiseSet('Sun', obs, -1, new Date(t - 12 * 36e5), 2), rise = set && Astro.SearchRiseSet('Sun', obs, +1, set.date, 2);
+    const a = set ? set.date.getTime() : atClock(t, 18), b = rise ? rise.date.getTime() : a + 13 * 36e5;
+    return [a, b, 600, 'auto'];
+  },
+  year() { const y = new Date(simMs()).getFullYear(); return [yearStart(y), yearStart(y + 1) - 60e3, 7 * 86400, 'auto']; },
+  century() { const y = new Date(simMs()).getFullYear(); return [yearStart(y, 22), yearStart(y + 100, 22), YEAR_MS / 1000, 'fixed']; },
+  pole() { return [yearStart(2000, 22), yearStart(9999, 22) + 364 * DAY_MS, RATE_MAX, 'fixed']; }
+};
+for (const bt of $('animForm').querySelectorAll('[data-p]')) bt.onclick = () => {
+  let [a, b, r, mode] = PRESETS[bt.dataset.p]();
+  b = clampT(b); a = Math.min(clampT(a), b - DAY_MS);
+  ANIM.a = a; ANIM.b = b; ANIM.t = ANIM.back ? b : a; ANIM.mode = mode; $('aMode').value = mode; setAnimRate(r);
+  $('aFrom').value = toLocalInput(a); $('aTo').value = toLocalInput(b);
+  if (ANIM.active) { lastBodyMs = NaN; animUI(true); saveAnim(); } else animPlay(true);
+};
+$('aFrom').onchange = $('aTo').onchange = () => { readWindow(); lastBodyMs = NaN; animUI(true); saveAnim(); };
+$('aRate').oninput = e => setAnimRate(rateFromV(+e.target.value));
+$('aMode').onchange = e => { ANIM.mode = e.target.value; animUI(true); saveAnim(); };
+$('aLoop').onchange = e => { ANIM.loop = e.target.checked; saveAnim(); };
+$('aBack').onchange = e => { ANIM.back = e.target.checked; saveAnim(); };
+$('aDark').onchange = e => { ANIM.dark = e.target.checked; saveAnim(); };
+$('aPos').oninput = e => { if (!ANIM.active) animPlay(false); ANIM.t = ANIM.a + (ANIM.b - ANIM.a) * (+e.target.value) / 1000; lastBodyMs = NaN; animUI(); };
+$('aPlay').onclick = () => animPlay(!ANIM.playing);
+$('aStop').onclick = animStop;
+{ // the window and settings from last time, or tonight
+  const t0 = Date.now(); ANIM.a = atClock(t0, 18); ANIM.b = ANIM.a + 13 * 36e5;
+  try { const j = JSON.parse(localStorage.getItem('vrsky-anim') || 'null');
+    if (j && isFinite(j.a) && isFinite(j.b) && j.b > j.a) Object.assign(ANIM, { a: j.a, b: j.b, speed: Math.min(RATE_MAX, Math.max(1, +j.speed || 600)), back: !!j.back, loop: j.loop !== false, mode: MODE_NAME[j.mode] || j.mode === 'auto' ? j.mode : 'auto', dark: j.dark !== false }); } catch (e) {}
+  ANIM.t = ANIM.a;
+  $('aFrom').value = toLocalInput(ANIM.a); $('aTo').value = toLocalInput(ANIM.b); $('aMode').value = ANIM.mode;
+  $('aLoop').checked = ANIM.loop; $('aBack').checked = ANIM.back; $('aDark').checked = ANIM.dark;
+  $('aRateTicks').innerHTML = [[60, '1 min'], [3600, '1 h'], [86400, '1 day'], [30.44 * 86400, '1 mo'], [YEAR_MS / 1000, '1 yr'], [10 * YEAR_MS / 1000, '10 yr'], [RATE_MAX, '100 yr']]
+    .map(([r, l]) => `<i style="left:calc(${(vFromRate(r) / 10).toFixed(1)}% + ${((0.5 - vFromRate(r) / 1000) * 16).toFixed(1)}px)">${l}</i>`).join('');
+  animUI(true);
+}
+window.__ANIM = ANIM; window.__animPlay = animPlay;
 function lookAtLocal(v, fov) {                   // point the desktop view at a sky direction and zoom
   const w = toWorld(v); look.yaw = Math.atan2(-w[0], -w[2]); look.pitch = Math.asin(Math.max(-1, Math.min(1, w[1]))); setFov(fov);
 }
 window.__moonWorld = () => toWorld(bodyT.Moon.v);
 window.__time = iso => { S.offset = Date.parse(iso) - Date.now(); lastBodyMs = NaN; updateBodies(simMs()); };
-window.__lookMoon = fov => { R = skyRotation(simMs(), S.lat, S.lon, S.yaw); lookAtLocal(bodyT.Moon.v, fov); };
-window.__look = (ra, dec, fov) => { R = skyRotation(simMs(), S.lat, S.lon, S.yaw); lookAtLocal(radecVec(ra, dec), fov); };
-$('bMoon').onclick = () => { if (camera.fov < 5) setFov(70); else { updateBodies(simMs()); R = skyRotation(simMs(), S.lat, S.lon, S.yaw); lookAtLocal(bodyT.Moon.v, 1.1); } };
+window.__lookMoon = fov => { R = skyRotation(simMs(), S.lat, S.lon, S.yaw, gmstMs(simMs())); lookAtLocal(bodyT.Moon.v, fov); };
+window.__look = (ra, dec, fov) => { R = skyRotation(simMs(), S.lat, S.lon, S.yaw, gmstMs(simMs())); lookAtLocal(radecVec(ra, dec), fov); };
+$('bMoon').onclick = () => { if (camera.fov < 5) setFov(70); else { updateBodies(simMs()); R = skyRotation(simMs(), S.lat, S.lon, S.yaw, gmstMs(simMs())); lookAtLocal(bodyT.Moon.v, 1.1); } };
 $('bEclipse').onclick = () => {                  // jump to the next lunar eclipse whose peak is above your horizon, or a solar eclipse seen from here
   if (!Astro) return;
   const obs = new Astro.Observer(S.lat, S.lon, 50), from = new Date(simMs() + 36e5);
@@ -1105,6 +1285,7 @@ $('bEclipse').onclick = () => {                  // jump to the next lunar eclip
   const sol = Astro.SearchLocalSolarEclipse(from, obs);
   const useSol = sol.peak.time.date < lun.peak.date;
   const when = useSol ? sol.peak.time.date : lun.peak.date;
+  if (ANIM.active) animStop();
   S.offset = when.getTime() - Date.now(); S.speed = 1; $('speed').value = '1';
   lastBodyMs = NaN; updateBodies(simMs()); R = skyRotation(simMs(), S.lat, S.lon, S.yaw);
   lookAtLocal(useSol ? bodyT.Sun.v : bodyT.Moon.v, useSol ? 2.5 : 3);
@@ -1135,6 +1316,7 @@ addEventListener('keydown', e => {
   else if (k === 's') setToggle('sound', !S.sound); else if (k === 'm') $('bMoon').click();
   else if (k === 'f') cycleSpeed(); else if (k === '[') shiftTime(-1);
   else if (k === ']') shiftTime(1); else if (k === '0') nowTime(); else if (k === 'k') cycleSkyPreset();
+  else if (k === 'p') animPlay(!ANIM.playing); else if (k === ',' && ANIM.active) setAnimRate(ANIM.speed / 2); else if (k === '.' && ANIM.active) setAnimRate(ANIM.speed * 2);
   else if (k === '-' || k === '=' || k === '+') { S.gain = Math.min(4, Math.max(0.25, S.gain * (k === '-' ? 0.85 : 1.18))); $('gain').value = Math.log(S.gain).toFixed(2); }
 });
 
@@ -1172,7 +1354,7 @@ function updateMagScale(now) {
   const pos = t => `calc(${(t * 100).toFixed(2)}% + ${((0.5 - t) * 16).toFixed(1)}px)`;
   $('magTicks').innerHTML = TR.on ? '' : magTicks(f.m0).map(([M, t]) => `<i style="left:${pos(t)}">${M}</i>`).join('') + `<i class="eye" style="left:${pos(0.5)}" title="typical eyes"></i>`;
 }
-const faintLine = () => `Faintest stars overhead: mag ${faintNow.m.toFixed(1)} · ${faintNow.cause}`;
+const faintLine = () => `Faintest overhead: mag ${faintNow.m.toFixed(1)} · ${faintNow.cause} · 20/${faintNow.snellen} eyes`;
 
 // ---------- place ----------
 function setPlace(lat, lon, name) {
@@ -1678,6 +1860,7 @@ function bodySub(b) {
 }
 
 async function setTravel(on) {
+  if (on && ANIM.active) animStop();
   if (on === TR.on) return;
   if (on) {
     $('travelBox').classList.add('on');
@@ -2251,6 +2434,7 @@ function saveVoyage() { try { const { lat, lon, hdg, hold, v, dist, ms, startMs,
 function loadVoyage() { try { const j = JSON.parse(localStorage.getItem('vrsky-voyage') || 'null'); if (j && j.ms) { Object.assign(SAIL, j); return true; } } catch (e) {} return false; }
 const savedPlace = { lat: S.lat, lon: S.lon, yaw: S.yaw, place: S.place, offset: 0, speed: 1, ground: true };
 async function setSail(on, fresh) {
+  if (on && ANIM.active) animStop();
   if (on === SAIL.on) return;
   if (on) {
     if (!Astro) { $('sInfo').textContent = 'Sailing needs the astronomy library, which didn’t load.'; return; }
@@ -2565,7 +2749,7 @@ function pollXR(dt, frame) {
       const bb = !!gp.buttons[5]?.pressed;
       if (bb && !bDown) { bDown = now; bFired = false; }
       if (bb && !bFired && now - bDown > 800) { bFired = true; setSail(!SAIL.on); }
-      if (!bb && bDown) { if (!bFired) { if (SAIL.on) cycleSailRate(); else if (!TR.on) cycleSpeed(); else $('tBig').click(); } bDown = 0; }
+      if (!bb && bDown) { if (!bFired) { if (SAIL.on) cycleSailRate(); else if (!TR.on) { if (ANIM.active) animPlay(!ANIM.playing); else cycleSpeed(); } else $('tBig').click(); } bDown = 0; }
       prevBtn['right5'] = bb;
     } else {
       // left stick: turn the view smoothly in any direction (or aim the telescope); click = level it again, hold = night eyes
@@ -2623,7 +2807,10 @@ function pollXR(dt, frame) {
       prevBtn['left5'] = yb;
     }
     if (hand !== 'left') {
-      if (Math.abs(sx) > 0.15) { const r = Math.sign(sx) * ((Math.abs(sx) - 0.15) / 0.85) ** 2 * 3 * 3600; S.offset += r * dt * 1000; showHud(2); }
+      if (Math.abs(sx) > 0.15) {
+        if (ANIM.active) setAnimRate(ANIM.speed * Math.exp(stickCurve(sx) * dt * 2.5));
+        else { const r = Math.sign(sx) * ((Math.abs(sx) - 0.15) / 0.85) ** 2 * 3 * 3600; S.offset += r * dt * 1000; }
+        showHud(2); }
       if (Math.abs(sy) > 0.15) {
         if (tel.on) { tel.fov = Math.min(10, Math.max(0.25, tel.fov * Math.exp(sy * dt * 1.4))); showHud(2); }
         else { S.gain = Math.min(4, Math.max(0.25, S.gain * Math.exp(-sy * dt * 1.3))); $('gain').value = Math.log(S.gain).toFixed(2); }
@@ -2664,13 +2851,30 @@ renderer.setAnimationLoop((time, frame) => {
     if (TR.on) { TR.push = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + holdDir; TR.aimW = null;
       if (TR.push && TR.auto) TR.auto = null; }
   }
-  if (S.speed > 1 && !SAIL.on) S.offset += (S.speed - 1) * dt * 1000;
+  if (animOn()) {
+    if (ANIM.playing) {
+      ANIM.t += (ANIM.back ? -1 : 1) * ANIM.speed * dt * 1000;
+      if (ANIM.t > ANIM.b || ANIM.t < ANIM.a) {
+        const span = ANIM.b - ANIM.a;
+        if (ANIM.loop && span > 0) ANIM.t = ANIM.a + (((ANIM.t - ANIM.a) % span) + span) % span;
+        else { ANIM.t = Math.min(ANIM.b, Math.max(ANIM.a, ANIM.t)); ANIM.playing = false; showHud(3); }
+      }
+    }
+    S.offset = ANIM.t - Date.now();
+  } else if (S.speed > 1 && !SAIL.on) S.offset += (S.speed - 1) * dt * 1000;
+  const [animNoSun, animNoMoon] = animDarkNow(), animHid = animHidden(dt);
   if (SAIL.on) sailStep(dt, now);
   const ms = TR.on ? TR.depMs : SAIL.on ? SAIL.ms : simMs();   // time stands still while you travel; at sea it runs on the ship's clock
   if (!TR.on) updateBodies(ms);
+  if (!TR.on) {                                  // the time-lapse hides bodies that would only jump about
+    moon.visible = !!Astro && !animHid.Moon; sun.visible = corona.visible = !!Astro && !animHid.Sun;
+    const pm = pGeo.attributes.aMag; let ch = false;
+    PLANETS.forEach(([n], i) => { const m = animHid[n] ? 30 : planetMag[i]; if (pm.getX(i) !== m) { pm.setX(i, m); ch = true; } });
+    if (ch) pm.needsUpdate = true;
+  }
 
   // rotate the J2000 sky onto the local horizon, centred on your head so stars sit at infinity
-  R = skyRotation(ms, S.lat, S.lon, S.yaw);
+  R = skyRotation(ms, S.lat, S.lon, S.yaw, gmstMs(ms));
   const c = camera.position;
   sky.matrix.set(R[0], R[1], R[2], c.x, R[3], R[4], R[5], c.y, R[6], R[7], R[8], c.z, 0, 0, 0, 1);
   sky.matrixWorldNeedsUpdate = true;
@@ -2679,8 +2883,8 @@ renderer.setAnimationLoop((time, frame) => {
 
   // daylight / twilight from the Sun's altitude
   const sw = toWorld(sunLocal);
-  airU.uSun.value.set(sw[0], sw[1], sw[2]);
-  const day = TR.on ? 0 : (S.air ? THREE.MathUtils.smoothstep(sw[1], -0.31, 0.05) : 0) * Math.max(0.02, eclipseF) ** 0.8;   // the sky darkens in a solar eclipse
+  if (animNoSun) airU.uSun.value.set(0, -1, 0); else airU.uSun.value.set(sw[0], sw[1], sw[2]);
+  const day = TR.on || animNoSun ? 0 : (S.air ? THREE.MathUtils.smoothstep(sw[1], -0.31, 0.05) : 0) * Math.max(0.02, eclipseF) ** 0.8;   // the sky darkens in a solar eclipse
   moonU.uSunW.value.set(sw[0], sw[1], sw[2]);
   const gw = toWorld([moonGeo.x, moonGeo.y, moonGeo.z]), aw = toWorld([shadowAxis.x, shadowAxis.y, shadowAxis.z]);
   moonU.uGeo.value.set(gw[0], gw[1], gw[2]); moonU.uAxis.value.set(aw[0], aw[1], aw[2]);
@@ -2695,7 +2899,7 @@ renderer.setAnimationLoop((time, frame) => {
   // sky light: how bright the sky is everywhere, and so which stars the eye can pick out of it
   const mwv = toWorld(moonLocalDir);
   sunWv.splice(0, 3, sw[0], sw[1], sw[2]); moonWv.splice(0, 3, mwv[0], mwv[1], mwv[2]);
-  setSkyLight(sw, mwv, eclipseF, SAIL.on);
+  setSkyLight(sw, mwv, eclipseF, SAIL.on, animNoSun, animNoMoon);
   starU.uSunD.value.set(sw[0], sw[1], sw[2]); starU.uMoonD.value.set(mwv[0], mwv[1], mwv[2]);
   starU.uTT.value = skyP.tt; starU.uDD.value = skyP.dd; starU.uC4.value = skyP.c4; starU.uMM.value = skyP.mm; starU.uC3.value = skyP.c3;
   starU.uBN.value = skyP.bn; starU.uLP.value = skyP.lp; starU.uK.value = SKY_K; starU.uKs.value = S.air ? SKY_K : 0;
