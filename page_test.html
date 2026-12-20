@@ -1721,16 +1721,23 @@ function renderLines() {
 // ---------- VR session ----------
 const vrBtn = $('vr'), note = t => { $('vrnote').textContent = t; };
 let vrCapable = true;                            // assume a headset until checked, so the 8K map never loads early on one
+let vrWatch = 0;
 async function setupVR() {
   let ok = false;
   try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch (e) {}
   vrCapable = ok;
   if (!ok) {
-    vrBtn.textContent = 'VR not available here';
-    note(navigator.xr ? 'This page can’t start VR inside this frame. Open your own hosted copy directly in the Quest Browser.'
-      : 'Open this page in the Meta Quest Browser to step inside the sky.');
+    vrBtn.disabled = true; vrBtn.textContent = navigator.xr ? 'No headset found yet' : 'VR not available here';
+    note(!navigator.xr ? 'This browser has no WebXR. Use the Meta Quest Browser, or Chrome or Edge on a Windows PC with the Quest on Link.'
+      : ON_QUEST ? 'This page can’t start VR inside this frame. Open your own hosted copy directly in the Quest Browser.'
+      : 'On a PC: turn on Link in the headset first (its own grey home should be showing). This page keeps checking, so the button appears by itself. Still nothing? See “Running on a PC” in the README, or open chrome://webxr-internals.');
+    if (navigator.xr && !vrWatch) {                // a headset can arrive later: Link started after the page loaded
+      vrWatch = setInterval(() => { if (!vrCapable) setupVR(); else { clearInterval(vrWatch); vrWatch = -1; } }, 3000);
+      navigator.xr.addEventListener('devicechange', () => { if (!vrCapable) setupVR(); });
+    }
     return;
   }
+  if (vrBtn.textContent !== 'In VR') { vrBtn.textContent = 'Enter VR'; note(''); }
   vrBtn.disabled = false;
   vrBtn.onclick = async () => {
     if (!S.sound) setToggle('sound', true);      // start audio inside the tap, as browsers require

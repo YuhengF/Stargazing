@@ -321,7 +321,18 @@ The same page can run on a Windows PC with the Quest connected by Link. The PC's
 3. Plug in the cable and turn on Link from the headset's Quick Settings.
 4. On the PC, open Chrome or Edge, go to the page, open **VR settings**, set **Detail level** to **PC**, wait for the Gaia stars to load, and press **Enter VR**.
 
-If **Enter VR** doesn't appear or fails: in `chrome://flags` set **Force WebXR runtime** to OpenXR; if that isn't enough, close every Chrome window and start Chrome with `--disable-features=XRSandbox`. Some people get it working by making SteamVR the OpenXR runtime instead.
+**If Enter VR doesn't appear** (the button says "No headset found yet"), work down this list. The page keeps checking every few seconds, so you don't need to reload it after each step.
+
+1. **Link has to be running.** In the headset you should see Link's own grey home, not the Quest's usual home. If the Link app on the PC doesn't list the headset as connected, fix that first (cable, or Air Link turned on in Quick Settings).
+2. **Let Chrome use the headset.** In the Link app on the PC, under **Settings > General**, turn on **Unknown sources** (Chrome isn't a Meta Store app) and check that **OpenXR Runtime** says Meta Horizon Link is active.
+3. **Start Chrome with the right switches.** Close every Chrome window, including any still running in the system tray, then start it from a shortcut whose target ends with:
+   `chrome.exe" --force-webxr-runtime=openxr --disable-features=XRSandbox`
+   (the sandbox switch is for OpenXR runtimes that Chrome's sandbox can't talk to).
+4. **Laptops with two graphics chips:** in Windows **Settings > System > Display > Graphics**, set Chrome to **High performance**, so it runs on the same graphics card as Link.
+5. **See what Chrome sees:** open `chrome://webxr-internals`. If no OpenXR runtime or device is listed there, the problem is between Chrome and Link, not this page. You can also try the official sample at https://immersive-web.github.io/webxr-samples/immersive-vr-session.html: if its button doesn't work either, it's the setup.
+6. **Edge** uses the same engine and sometimes behaves differently; SteamVR as the OpenXR runtime is another fallback.
+
+Once you press Enter VR, starting can be slow: Meta is looking into a delay of about a minute when Chrome starts WebXR over recent Link versions, so give it a moment before giving up.
 
 **What PC detail adds**
 
