@@ -348,6 +348,7 @@ renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // shaders write displ
 renderer.setClearColor(0x000000, 1);
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local-floor');
+canvas.addEventListener('webglcontextlost', () => { try { note('The graphics context was lost (the browser may be switching graphics cards). If the page stays blank, reload it.'); } catch (e) {} });
 renderer.xr.setFoveation(0.25);
 
 const scene = new THREE.Scene();
@@ -1744,13 +1745,15 @@ async function setupVR() {
     try {
       const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }), fov = camera.fov;
       let native = 0; try { native = XRWebGLLayer.getNativeFramebufferScaleFactor(s) || 0; } catch (e) {}
-      const want = VR.scale === 'native' ? (native || 1) : +VR.scale;
+      const want = VR.scale === 'native' ? (ON_QUEST ? native || 1 : 1) : +VR.scale;   // on a PC, 'native' means the browser's own size
       renderer.xr.setFramebufferScaleFactor(want);
       renderer.xr.setFoveation(VR.fov);
       await renderer.xr.setSession(s);
       const rates = s.supportedFrameRates ? [...s.supportedFrameRates] : [];
       if (rates.some(r => Math.round(r) === VR.fps)) await s.updateTargetFrameRate(VR.fps).catch(() => {});
       measureVR(s, want, native, rates);
+      LOOP.vis = s.visibilityState; LOOP.xrN = 0; LOOP.t0 = performance.now(); LOOP.native = native; LOOP.want = want;
+      s.addEventListener('visibilitychange', () => { LOOP.vis = s.visibilityState; });
       fpsN = dropN = 0; fpsT = performance.now(); lastFrameT = 0;
       s.addEventListener('end', () => {
         if (tel.on) toggleTelescope();
@@ -3673,7 +3676,7 @@ function pickTarget(xr) {
 // One mistake in a frame must never stop the frames: in VR the next frame is only asked for after this one returns,
 // so an error here would leave the headset showing its hourglass. Errors are caught, the frame is still drawn, and
 // the first error is shown on the page and in the headset.
-const LOOP = { frames: 0, lastXR: 0, err: null, errN: 0 }; window.__LOOP = LOOP;
+const LOOP = { frames: 0, lastXR: 0, err: null, errN: 0, xrN: 0, vis: '', t0: 0 }; window.__LOOP = LOOP;
 function loopError(e) {
   LOOP.errN++;
   if (LOOP.err) return;
@@ -3685,11 +3688,13 @@ function loopError(e) {
 setInterval(() => {                               // the PC screen says what the headset is doing
   if (!renderer.xr.isPresenting) return;
   const since = performance.now() - LOOP.lastXR;
-  if (since > 2500) note('The headset isn’t asking this page for frames. If Link’s menu or the floating desktop is open in the headset, close it with the Meta button on the right controller. If the hourglass stays, the page may still be loading stars: wait a little.');
+  const L = renderer.xr.getBaseLayer(), size = L ? (L.framebufferWidth || L.textureWidth) + '×' + (L.framebufferHeight || L.textureHeight) : '?';
+  const facts = ` (Details: ${LOOP.xrN} frames asked for in ${((performance.now() - LOOP.t0) / 1000).toFixed(0)} s · visibility ${LOOP.vis || '?'} · layer ${size} · scale ${LOOP.want ? LOOP.want.toFixed(2) : '?'}${LOOP.native ? ' (native ' + LOOP.native.toFixed(2) + ')' : ''}.)`;
+  if (since > 2500) note('The headset isn’t asking this page for frames. If Link’s menu or the floating desktop is open in the headset, close it with the Meta button on the right controller. If the hourglass stays, the page may still be loading stars: wait a little.' + facts);
   else if (!LOOP.err) note(`In VR: ${Math.round(fpsNow)} frames a second${dropNow ? ` · ${dropNow} dropped` : ''}.`);
 }, 1000);
 renderer.setAnimationLoop((time, frame) => {
-  LOOP.frames++; if (frame) LOOP.lastXR = performance.now();
+  LOOP.frames++; if (frame) { LOOP.lastXR = performance.now(); LOOP.xrN++; }
   try { frameBody(time, frame); }
   catch (e) { loopError(e); try { renderer.render(scene, camera); } catch (x) {} }
 });
