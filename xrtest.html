@@ -16,11 +16,12 @@ canvas { display: block; width: 100%; height: 220px; border-radius: 10px; margin
 <body>
 <main>
 <h1>VR test</h1>
-<p>A tiny scene with the same 3D library (three.js r170) and the same VR settings as the Stargazing page, without its stars, sounds or data. Try the buttons in order. While in VR, this page shows how many frames the headset asks for. Leave VR with the Meta button, then try the next one.</p>
+<p>Tiny VR scenes that tell apart a setup problem, a 3D-library problem and a Stargazing problem. Try them in order, A first. Each one can take up to a minute or so to start over Link: wait at least 90 seconds before giving up (this log says it is still waiting). Leave VR with the Meta button, then try the next one.</p>
 <div>
-  <button id="b1" disabled>1 · Like Stargazing</button>
-  <button id="b2" disabled>2 · Plain</button>
-  <button id="b3" disabled>3 · Plain, no 3D library</button>
+  <button id="b3" disabled>A · Plain, like the official sample</button>
+  <button id="b2" disabled>B · 3D library, plain</button>
+  <button id="b1" disabled>C · 3D library, like Stargazing</button>
+  <button id="b4" disabled>D · Like Stargazing, without floor tracking</button>
 </div>
 <canvas id="c"></canvas>
 <div id="log">Checking for a headset…</div>
@@ -33,10 +34,16 @@ const log = t => { lines.push(new Date().toLocaleTimeString() + '  ' + t); $('lo
 log('Browser: ' + navigator.userAgent.replace(/.*\) /, ''));
 // 1 and 2 use three.js like the Stargazing page; 3 is plain WebGL, like the official WebXR sample
 const TESTS = {
-  b1: { name: 'like Stargazing', aa: true, ref: 'local-floor', scale: 'native', fov: 0.25, three: true },
-  b2: { name: 'plain', aa: false, ref: 'local', scale: 1, fov: 0, three: true },
-  b3: { name: 'plain, no 3D library', three: false },
+  b3: { name: 'A, plain, no 3D library', three: false },
+  b2: { name: 'B, 3D library, plain', aa: false, ref: 'local', scale: 1, fov: 0, three: true, floor: false },
+  b1: { name: 'C, like Stargazing', aa: true, ref: 'local-floor', scale: 1, fov: 0.25, three: true, floor: true },
+  b4: { name: 'D, like Stargazing without floor tracking', aa: true, ref: 'local', scale: 1, fov: 0.25, three: true, floor: false },
 };
+async function ask(opts) {                        // ask for a session, saying every 5 s that it is still waiting
+  const t0 = performance.now(), tick = setInterval(() => log(`…still waiting for the headset (${Math.round((performance.now() - t0) / 1000)} s)`), 5000);
+  try { const s = await navigator.xr.requestSession('immersive-vr', opts); log(`Session started after ${((performance.now() - t0) / 1000).toFixed(1)} s`); return s; }
+  finally { clearInterval(tick); }
+}
 let renderer = null, scene, camera, cube, stat = { n: 0, t0: 0, last: 0 }, session = null;
 function makeRenderer(aa) {
   if (renderer) { renderer.setAnimationLoop(null); renderer.dispose(); renderer.forceContextLoss(); }
@@ -55,13 +62,13 @@ function makeRenderer(aa) {
 async function run(id) {
   const T = TESTS[id];
   try {
-    log(`Test ${id.slice(1)} (${T.name}): asking for a VR session…`);
+    log(`Test ${T.name}: asking for a VR session${T.floor ? ' (with floor tracking)' : ''}…`);
     if (!T.three) return plain();
     makeRenderer(T.aa); renderer.xr.setReferenceSpaceType(T.ref);
-    const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
+    const s = await ask(T.floor ? { optionalFeatures: ['local-floor'] } : {});
     let native = 0; try { native = XRWebGLLayer.getNativeFramebufferScaleFactor(s) || 0; } catch (e) {}
     const want = T.scale === 'native' ? (native || 1) : T.scale;
-    log(`Session started · visibility ${s.visibilityState} · native scale ${native ? native.toFixed(2) : '?'} · using ${want.toFixed(2)}`);
+    log(`visibility ${s.visibilityState} · native scale ${native ? native.toFixed(2) : '?'} · using ${want.toFixed(2)}`);
     renderer.xr.setFramebufferScaleFactor(want); renderer.xr.setFoveation(T.fov);
     await renderer.xr.setSession(s);
     const L = renderer.xr.getBaseLayer(); log(`Drawing layer ${L ? (L.framebufferWidth || L.textureWidth) + '×' + (L.framebufferHeight || L.textureHeight) : '?'}`);
@@ -75,8 +82,8 @@ async function run(id) {
 async function plain() {                          // plain WebGL: what the official sample does
   const old = $('c'), canvas = old.cloneNode(); old.replaceWith(canvas);
   const gl = canvas.getContext('webgl2', { xrCompatible: true });
-  const s = await navigator.xr.requestSession('immersive-vr');
-  log(`Session started · visibility ${s.visibilityState}`);
+  const s = await ask({});
+  log(`visibility ${s.visibilityState}`);
   s.updateRenderState({ baseLayer: new XRWebGLLayer(s, gl) });
   const ref = await s.requestReferenceSpace('local');
   watch(s);
