@@ -346,6 +346,25 @@ const canvas = $('sky');
 // VR starts, and it uses WebXR "layers" when the browser offers them. So on a PC: a context that is VR-ready from the
 // start, and the plain base layer.
 const PC_BROWSER = !/OculusBrowser|Quest/i.test(navigator.userAgent) || /[?&]pcxr\b/.test(location.search);   // ?pcxr: force it, for testing
+// three.js keeps the one layer it makes for the whole VR session. On a PC it gets a stand-in that passes everything on to
+// the real layer, which the page can swap mid-session: render scale levels then take effect at once
+const RealXRLayer = typeof XRWebGLLayer !== 'undefined' ? XRWebGLLayer : null;
+const SWAP = { cur: null, session: null, gl: null, init: null, update: null, proxy: null };
+if (PC_BROWSER && RealXRLayer) try {
+  SWAP.proxy = {
+    get framebuffer() { return SWAP.cur.framebuffer; }, get framebufferWidth() { return SWAP.cur.framebufferWidth; },
+    get framebufferHeight() { return SWAP.cur.framebufferHeight; }, get antialias() { return SWAP.cur.antialias; },
+    get ignoreDepthValues() { return SWAP.cur.ignoreDepthValues; },
+    get fixedFoveation() { return SWAP.cur.fixedFoveation; }, set fixedFoveation(v) { try { SWAP.cur.fixedFoveation = v; } catch (e) {} },
+    getViewport(view) { return SWAP.cur.getViewport(view); }
+  };
+  const Stand = function (session, gl, init) {
+    SWAP.cur = new RealXRLayer(session, gl, init); SWAP.session = session; SWAP.gl = gl; SWAP.init = Object.assign({}, init);
+    return SWAP.proxy;
+  };
+  Stand.getNativeFramebufferScaleFactor = x => RealXRLayer.getNativeFramebufferScaleFactor(x);
+  window.XRWebGLLayer = Stand;
+} catch (e) { SWAP.proxy = null; }
 let glCtx = null;
 if (PC_BROWSER) try { glCtx = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance', xrCompatible: true, alpha: false, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false }); } catch (e) {}
 if (PC_BROWSER && typeof XRRenderState !== 'undefined' && 'layers' in XRRenderState.prototype)
@@ -1062,13 +1081,14 @@ function menuSections() {
     const rates = ses && ses.supportedFrameRates ? [...ses.supportedFrameRates].map(Math.round) : [72, 90, 120];
     const rl = renderLines();
     return [
-      ['Performance', rl.length ? [rl[2], rl[0]] : ['(numbers appear in VR)']],
+      ['Performance', rl.length ? (ON_QUEST ? [rl[2], rl[0]] : [rl[2], rl[0], rl[1]]) : ['(numbers appear in VR)']],
       ['Refresh rate (lower is smoother if frames drop)', [rates.map(r => [r + ' Hz', () => setRefresh(r), true, Math.round(ses && ses.frameRate || VR.fps) === r])]],
       ['Foveation (sharper centre, softer edges, less work)', [[0, 0.25, 0.5, 1].map(v => [FOV_NAME[v], () => setFoveationLive(v), true, VR.fov === v])]],
       ['Detail level', [[['Quest', () => setDetail('quest'), true, VR.detail === 'quest'], ['PC (over Link)', () => setDetail('pc'), !ON_QUEST, VR.detail === 'pc']],
         ON_QUEST ? 'PC detail needs this page running on a PC, with the Quest on Link.' : 'PC: up to 10 million stars from Gaia DR3, sharper galaxy, 3× the galaxy\'s stars.']],
       ['Stars in the catalogue', [Object.keys(STAR_SET_NAME).filter(k => !(k in GAIA_SETS) || VR.detail === 'pc').map(k => [STAR_SET_NAME[k], () => setStarSet(k), true, STARS.count === k])]],
-      ['Render scale (used the next time you enter VR)', [['1.0', 'native', '1.5', '2'].map(v => [v === 'native' ? 'Native' : v, () => { VR.scale = v; saveVR(); $('rscale').value = v; flash('Render scale ' + v + ' from the next session', 2); }, true, VR.scale === v])]]];
+      [ON_QUEST ? 'Render scale (used the next time you enter VR)' : 'Render scale (changes now; 2.5 and 3.0 are very heavy)',
+        [SCALES.map(([v, lab]) => [lab, () => setScaleLive(v), true, VR.scale === v])]]];
   }
   if (MENU.tab === 'travel') return [
     ['Fly to', [
@@ -1709,12 +1729,19 @@ addEventListener('resize', resize); resize();
 // ---------- VR render settings and what the browser actually grants ----------
 const VR = { scale: 'native', fps: 90, fov: 0.25, detail: 'quest' };
 try { Object.assign(VR, JSON.parse(localStorage.getItem('vrsky-vr')) || {}); } catch (e) {}
-const ON_QUEST = /OculusBrowser|Quest/i.test(navigator.userAgent);      // the headset's own browser: PC detail would be far too much for it
+const ON_QUEST = /OculusBrowser|Quest/i.test(navigator.userAgent) && !/[?&]pcxr\b/.test(location.search);      // the headset's own browser: PC detail would be far too much for it
 if (ON_QUEST) { VR.detail = 'quest'; const o = $('rdetail').querySelector('option[value=pc]'); o.disabled = true; o.textContent = 'PC · needs this page running on a PC, with the Quest on Link'; }
 $('rdetail').value = VR.detail; $('rdetail').onchange = e => setDetail(e.target.value);
 $('rscale').value = VR.scale; $('rfps').value = String(VR.fps); $('rfov').value = String(VR.fov);
 const saveVR = () => { try { localStorage.setItem('vrsky-vr', JSON.stringify(VR)); } catch (e) {} };
-$('rscale').onchange = e => { VR.scale = e.target.value; saveVR(); };
+if (!ON_QUEST) {                                  // on a PC: Link's own size and up, as far as the GPU allows
+  const sel = $('rscale'); sel.innerHTML = '';
+  [['1', '1.0 · Link’s own size'], ['native', '1.4 · default on a PC'], ['1.7', '1.7'], ['2', '2.0 · sharp'], ['2.5', '2.5 · very heavy'], ['3', '3.0 · extreme']]
+    .concat(['1', 'native', '1.7', '2', '2.5', '3'].includes(VR.scale) ? [] : [[VR.scale, VR.scale]])
+    .forEach(([v, t]) => sel.add(new Option(t, v)));
+  sel.value = VR.scale;
+}
+$('rscale').onchange = e => setScaleLive(e.target.value);
 $('rfps').onchange = e => { VR.fps = +e.target.value; saveVR(); };
 $('rfov').onchange = e => { VR.fov = +e.target.value; saveVR(); };
 $('rstars').onchange = e => setStarSet(e.target.value, true);
@@ -1726,10 +1753,60 @@ function measureVR(s, want, native, rates) {
   const L = renderer.xr.getBaseLayer() || {}, gl = renderer.getContext();
   const W = L.framebufferWidth || L.textureWidth || 0, H = L.framebufferHeight || L.textureHeight || 0;
   let defH = 0;                                   // size the browser picks at scale 1.0, measured with a throwaway layer
-  if (ON_QUEST) try { defH = new XRWebGLLayer(s, gl, { framebufferScaleFactor: 1, antialias: false, depth: false }).framebufferHeight; } catch (e) {}   // a second layer: skipped on PC browsers
+  if (ON_QUEST) try { defH = new (RealXRLayer || XRWebGLLayer)(s, gl, { framebufferScaleFactor: 1, antialias: false, depth: false }).framebufferHeight; } catch (e) {}   // a second layer: skipped on PC browsers
   const got = defH && H ? H / defH : NaN;
-  vrInfo = { want, native, w: Math.round(W / 2), h: H, got, rates, s };
+  vrInfo = { want, native, w: Math.round(W / 2), h: H, got, rates, s, defH };
   window.__vrInfo = { want, native, w: vrInfo.w, h: H, got, rates };
+  if (!ON_QUEST) setTimeout(() => measureLater(s, 0), 4000);
+}
+// On a PC the throwaway layer waits until the headset is taking frames, so it can never hold up the start. It tells
+// whether the browser honoured the scale asked for: Chromium caps it at its own default size over Link
+function measureLater(s, tries) {
+  if (!vrInfo || vrInfo.s !== s || !renderer.xr.isPresenting) return;
+  if (LOOP.xrN < 30) { if (tries < 10) setTimeout(() => measureLater(s, tries + 1), 2000); return; }
+  try {
+    const defH = new (RealXRLayer || XRWebGLLayer)(s, renderer.getContext(), { framebufferScaleFactor: 1, antialias: false, depth: false }).framebufferHeight;
+    if (defH) { vrInfo.defH = defH; vrInfo.got = vrInfo.h / defH; window.__vrInfo.got = vrInfo.got; }
+  } catch (e) {}
+  const t = sharpLine();
+  if (t) flash(t, 8);
+}
+function sharpLine() {                            // PC only: what to do when the headset gets fewer pixels than its screen
+  if (!vrInfo || ON_QUEST) return '';
+  const { want, w, h, got } = vrInfo, capped = isFinite(got) && got < want * 0.97;
+  if (w >= 1832) return '';
+  return `Drawing ${w}×${h} per eye, below the headset's 1832×1920 screen. ` + (capped
+    ? 'Edge won’t draw bigger than Link’s own size: raise Link’s resolution (README: Sharper picture on a PC).'
+    : 'For sharper, hold A and pick a higher Render scale on the Headset tab.');
+}
+// 'native': the Quest's own browser reports the panel's resolution. Over Link the browser's default size is often below
+// the panel (1616×1648 per eye was seen on a Quest 2), so on a PC it means 1.4× that, or the browser's own figure if higher
+function scaleFor(v, native) {
+  return v !== 'native' ? +v : ON_QUEST ? (native || 1) : Math.min(2, Math.max(1.4, native || 1));
+}
+const SCALES = ON_QUEST ? [['1.0', '1.0'], ['native', 'Native'], ['1.5', '1.5'], ['2', '2']]
+  : [['1', '1.0'], ['native', '1.4'], ['1.7', '1.7'], ['2', '2.0'], ['2.5', '2.5'], ['3', '3.0']];
+function setScaleLive(v) {                       // from the VR menu or the panel: on a PC it takes effect now
+  VR.scale = v; saveVR(); try { $('rscale').value = v; } catch (e) {}
+  const s = renderer.xr.getSession && renderer.xr.getSession();
+  if (!s || !SWAP.proxy || SWAP.session !== s || !SWAP.update) { flash('Render scale ' + (v === 'native' ? 'native' : v) + ' from the next session', 2); return; }
+  const want = scaleFor(v, vrInfo ? vrInfo.native : 0);
+  let nl;
+  try { nl = new RealXRLayer(s, SWAP.gl, Object.assign({}, SWAP.init, { framebufferScaleFactor: want })); }
+  catch (e) { flash('Couldn’t make a picture ' + want + '× the size: ' + (e && e.message || e), 6); return; }
+  const fv = SWAP.cur.fixedFoveation;
+  try { SWAP.update({ baseLayer: nl }); } catch (e) { flash('The browser refused the new size: ' + (e && e.message || e), 6); return; }
+  SWAP.cur = nl;
+  if (fv !== undefined) try { nl.fixedFoveation = fv; } catch (e) {}
+  if (vrInfo) {
+    vrInfo.want = want; vrInfo.w = Math.round(nl.framebufferWidth / 2); vrInfo.h = nl.framebufferHeight;
+    vrInfo.got = vrInfo.defH ? vrInfo.h / vrInfo.defH : NaN;
+    Object.assign(window.__vrInfo, { want, w: vrInfo.w, h: vrInfo.h, got: vrInfo.got });
+  }
+  LOOP.want = want;
+  const capped = vrInfo && isFinite(vrInfo.got) && vrInfo.got < want * 0.97;
+  flash(`Render scale ${want.toFixed(1)}: drawing ${vrInfo ? vrInfo.w + '×' + vrInfo.h : '?'} per eye` +
+    (capped ? ` (Edge capped it at ${vrInfo.got.toFixed(2)}×: raise Link's own resolution, see the README)` : ''), 6);
 }
 function renderLines() {
   if (!vrInfo) return [];
@@ -1777,15 +1854,20 @@ async function setupVR() {
       renderer.xr.setReferenceSpaceType(VR.noFloor ? 'local' : 'local-floor');
       const fov = camera.fov;
       let native = 0; try { native = XRWebGLLayer.getNativeFramebufferScaleFactor(s) || 0; } catch (e) {}
-      const want = VR.scale === 'native' ? (ON_QUEST ? native || 1 : 1) : +VR.scale;   // on a PC, 'native' means the browser's own size
+      // 'native': the Quest's own browser reports the panel's resolution. Over Link the browser's default size is below the
+      // panel (1616×1648 per eye on a Quest 2), and a PC has power to spare, so there it means 1.4× that, or the
+      // browser's own native figure if higher
+      const want = scaleFor(VR.scale, native);
       renderer.xr.setFramebufferScaleFactor(want);
+      if (SWAP.proxy) { const up = s.updateRenderState.bind(s); SWAP.update = up;   // three.js hands over the stand-in: pass on the real layer
+        s.updateRenderState = st => up(st && st.baseLayer === SWAP.proxy ? Object.assign({}, st, { baseLayer: SWAP.cur }) : st); }
       renderer.xr.setFoveation(VR.fov);
       await renderer.xr.setSession(s);
       const rates = s.supportedFrameRates ? [...s.supportedFrameRates] : [];
       if (rates.some(r => Math.round(r) === VR.fps)) await s.updateTargetFrameRate(VR.fps).catch(() => {});
       measureVR(s, want, native, rates);
       LOOP.vis = s.visibilityState; LOOP.xrN = 0; LOOP.t0 = performance.now(); LOOP.native = native; LOOP.want = want;
-      LOOP.path = (s.renderState.baseLayer ? 'base layer' : 'layers') + (renderer.getContext().getContextAttributes().xrCompatible ? ', VR-ready context' : '');
+
       s.addEventListener('visibilitychange', () => { LOOP.vis = s.visibilityState; });
       fpsN = dropN = 0; fpsT = performance.now(); lastFrameT = 0;
       s.addEventListener('end', () => {
@@ -2932,7 +3014,7 @@ $('sRate').onchange = e => { SAIL.rate = +e.target.value; };
 $('sMotion').onchange = e => { SAIL.motion = e.target.value; try { localStorage.setItem('vrsky-sail-motion', SAIL.motion); } catch (er) {} if (SAIL.motion === 'steady') resetRide(); };
 $('sNew').onclick = () => { newVoyage(); saveVoyage(); toast('A new voyage: 8 September 1492, off El Hierro, at dusk.', 5); };
 $('sLeave').onclick = () => setSail(false);
-window.__SV = SV; window.__flashPNG = () => flashC.toDataURL('image/png'); window.__eyeY = () => renderer.xr.getCamera().position.y; window.__menuTab = t => { MENU.tab = t; }; window.__galTex = (k, x0, y0, w) => { const D = TR.gal.discs[k], px = new Uint8Array(w * w * 4); renderer.readRenderTargetPixels(D.rt, x0, y0, w, w, px); const c = document.createElement('canvas'); c.width = c.height = w; const id = c.getContext('2d').createImageData(w, w); for (let i = 0; i < w * w; i++) { for (let j = 0; j < 3; j++) id.data[i * 4 + j] = px[i * 4 + j]; id.data[i * 4 + 3] = 255; } c.getContext('2d').putImageData(id, 0, 0); return c.toDataURL('image/png'); }; window.__GALF = { ex: GAL_EX, ey: GAL_EY, n: GAL_NORTH }; window.__hudPNG = () => hudC.toDataURL('image/png'); window.__toWorldDir = v => toWorld(v); window.__setFov = f => setFov(f); window.__GAL_ABOVE = GAL_ABOVE; window.__flash = (t) => flash(t); window.__menu = { open: o => openMenu(o), draw: () => { drawMenu(true); return menuC.toDataURL('image/png'); }, rects: () => MENU.rects.length, isOpen: () => MENU.open, labels: () => MENU.rects.map((r, i) => i), btnWorld: i => { const r = MENU.rects[i]; if (!r) return null; const v = new THREE.Vector3(((r.x + r.w / 2) / 1024 - 0.5) * MENU_W, (0.5 - (r.y + r.h / 2) / 980) * MENU_H, 0); menuM.localToWorld(v); return v.toArray(); } }; window.__state = () => ({ tr: TR.on, atHome: !!TR.atHome, auto: TR.auto && TR.auto.name, menu: MENU.open, hud: hud.visible, flash: flashM.visible, tel: tel.on, offset: S.offset, lines: S.lines, sound: S.sound, yaw: S.yaw, skyMoon: SKY.moon, anim: ANIM.active, playing: ANIM.playing }); window.__bench = n => { const gl = renderer.getContext(), px = new Uint8Array(4); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t0) / n; }; window.__altaz = (ra, dec) => { const w = toWorld(radecVec(ra, dec)); return [Math.asin(w[1]) / D2R, Math.atan2(w[0], -w[2]) / D2R]; }; window.__sky = () => ({ SKY: { ...SKY }, faint: { ...faintNow }, K: SKY_K, gain: S.gain, adapt: adaptF }); window.__SAIL = SAIL; window.__setSail = setSail; window.__drawChart = drawChart; window.__chartPNG = () => { drawChart(); return chartC.toDataURL('image/png'); }; window.__dbg = () => ({ ocean: ocean.visible, prog: renderer.info.programs.length, calls: renderer.info.render.calls, oceanPos: ocean.position.toArray(), cam: camera.position.toArray(), far: camera.far, sky: oceanU.uHor.value.toArray() }); window.__lookYP = (y, p) => { look.yaw = y; look.pitch = p; }; window.__sailLines = () => sailLines();
+window.__SV = SV; window.__setScale = v => setScaleLive(v); window.__uViewH = () => starU.uViewH.value; window.__flashPNG = () => flashC.toDataURL('image/png'); window.__eyeY = () => renderer.xr.getCamera().position.y; window.__menuTab = t => { MENU.tab = t; }; window.__galTex = (k, x0, y0, w) => { const D = TR.gal.discs[k], px = new Uint8Array(w * w * 4); renderer.readRenderTargetPixels(D.rt, x0, y0, w, w, px); const c = document.createElement('canvas'); c.width = c.height = w; const id = c.getContext('2d').createImageData(w, w); for (let i = 0; i < w * w; i++) { for (let j = 0; j < 3; j++) id.data[i * 4 + j] = px[i * 4 + j]; id.data[i * 4 + 3] = 255; } c.getContext('2d').putImageData(id, 0, 0); return c.toDataURL('image/png'); }; window.__GALF = { ex: GAL_EX, ey: GAL_EY, n: GAL_NORTH }; window.__hudPNG = () => hudC.toDataURL('image/png'); window.__toWorldDir = v => toWorld(v); window.__setFov = f => setFov(f); window.__GAL_ABOVE = GAL_ABOVE; window.__flash = (t) => flash(t); window.__menu = { open: o => openMenu(o), draw: () => { drawMenu(true); return menuC.toDataURL('image/png'); }, rects: () => MENU.rects.length, isOpen: () => MENU.open, labels: () => MENU.rects.map((r, i) => i), btnWorld: i => { const r = MENU.rects[i]; if (!r) return null; const v = new THREE.Vector3(((r.x + r.w / 2) / 1024 - 0.5) * MENU_W, (0.5 - (r.y + r.h / 2) / 980) * MENU_H, 0); menuM.localToWorld(v); return v.toArray(); } }; window.__state = () => ({ tr: TR.on, atHome: !!TR.atHome, auto: TR.auto && TR.auto.name, menu: MENU.open, hud: hud.visible, flash: flashM.visible, tel: tel.on, offset: S.offset, lines: S.lines, sound: S.sound, yaw: S.yaw, skyMoon: SKY.moon, anim: ANIM.active, playing: ANIM.playing }); window.__bench = n => { const gl = renderer.getContext(), px = new Uint8Array(4); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t0) / n; }; window.__altaz = (ra, dec) => { const w = toWorld(radecVec(ra, dec)); return [Math.asin(w[1]) / D2R, Math.atan2(w[0], -w[2]) / D2R]; }; window.__sky = () => ({ SKY: { ...SKY }, faint: { ...faintNow }, K: SKY_K, gain: S.gain, adapt: adaptF }); window.__SAIL = SAIL; window.__setSail = setSail; window.__drawChart = drawChart; window.__chartPNG = () => { drawChart(); return chartC.toDataURL('image/png'); }; window.__dbg = () => ({ ocean: ocean.visible, prog: renderer.info.programs.length, calls: renderer.info.render.calls, oceanPos: ocean.position.toArray(), cam: camera.position.toArray(), far: camera.far, sky: oceanU.uHor.value.toArray() }); window.__lookYP = (y, p) => { look.yaw = y; look.pitch = p; }; window.__sailLines = () => sailLines();
 $('tWarp').onclick = () => { TR.warp = !TR.warp; $('tWarp').setAttribute('aria-pressed', TR.warp); };
 window.__camFwd = () => { const v = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); return [v.x, v.y, v.z]; }; window.__lines = () => travelLines(); window.S = S;
 window.__TR = TR; window.__flyTo = name => { const t = TR.targets.find(t => t.name.split('  ')[0] === name); if (t) { target = t; flyTo(t); } return !!t; };
@@ -3727,9 +3809,11 @@ setInterval(() => {                               // the PC screen says what the
   if (!renderer.xr.isPresenting) return;
   const since = performance.now() - LOOP.lastXR;
   const L = renderer.xr.getBaseLayer(), size = L ? (L.framebufferWidth || L.textureWidth) + '×' + (L.framebufferHeight || L.textureHeight) : '?';
+  const ses = renderer.xr.getSession();          // the layer is in place from the second frame, so ask now rather than at the start
+  if (ses) LOOP.path = (ses.renderState.baseLayer ? 'base layer' : 'layers') + (SWAP.session === ses ? ', swappable' : '') + (renderer.getContext().getContextAttributes().xrCompatible ? ', VR-ready context' : '');
   const facts = ` (Details: ${LOOP.path || '?'} · ${LOOP.xrN} frames asked for in ${((performance.now() - LOOP.t0) / 1000).toFixed(0)} s · visibility ${LOOP.vis || '?'} · layer ${size} · scale ${LOOP.want ? LOOP.want.toFixed(2) : '?'}${LOOP.native ? ' (native ' + LOOP.native.toFixed(2) + ')' : ''}.)`;
   if (since > 2500) note('The headset isn’t asking this page for frames. If Link’s menu or the floating desktop is open in the headset, close it with the Meta button on the right controller. If the hourglass stays, the page may still be loading stars: wait a little.' + facts);
-  else if (!LOOP.err) note(`In VR: ${Math.round(fpsNow)} frames a second${dropNow ? ` · ${dropNow} dropped` : ''}.`);
+  else if (!LOOP.err) note(`In VR: ${Math.round(fpsNow)} frames a second${dropNow ? ` · ${dropNow} dropped` : ''} · drawing ${vrInfo ? vrInfo.w + '×' + vrInfo.h : '?'} per eye. ${sharpLine()}`);
 }, 1000);
 renderer.setAnimationLoop((time, frame) => {
   LOOP.frames++; if (frame) { LOOP.lastXR = performance.now(); LOOP.xrN++; }
