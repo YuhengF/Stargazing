@@ -867,7 +867,15 @@ async function loadDso() {
   m.frustumCulled = false; m.renderOrder = -1; dsoGroup.add(m); DSO.glow = m;
   window.__DSO = DSO;
 }
-loadDso();
+loadDso().then(() => {                           // ?look=M42&fov=3 opens the page looking at an object (any labelled star, planet or deep-sky object)
+  const q = new URLSearchParams(location.search), want = (q.get('look') || '').trim().toLowerCase(), f = parseFloat(q.get('fov'));
+  if (!want) return;
+  const t = targets.find(t => t.dso && t.dso.id.toLowerCase().replace(' ', '') === want.replace(' ', '')) || targets.find(t => t.name.toLowerCase().startsWith(want));
+  if (!t) return;
+  const aimNow = () => { const v = toWorld(t.v); look.yaw = Math.atan2(-v[0], -v[2]); look.pitch = Math.asin(v[1]); };
+  setTimeout(aimNow, 300); setTimeout(aimNow, 2000);
+  if (f > 0) setTimeout(() => setFov(f), 300);
+});
 // photos: fetched one or two at a time for objects in a zoomed view, kept for the session (at most 40)
 function dsoPhotoUrl(o, host) {
   const px = o.fov >= 1 ? 1024 : 512;
