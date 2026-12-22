@@ -65,7 +65,7 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
 #animForm input[type=range]{min-height:30px;padding:0;border:0;background:none;accent-color:var(--acc)}
 #animForm input[type=datetime-local]{font-size:14px;padding:0 8px;color:var(--ink);color-scheme:dark}
 #animForm label b{font-weight:500;color:var(--ink)}
-#animForm .chk{display:flex;align-items:center;gap:8px}
+#animForm .chk,.pop .chk{display:flex;align-items:center;gap:8px}
 #animForm .chk input{min-height:0;width:18px;height:18px;accent-color:var(--acc)}
 #animForm .presets button{font-size:13px;padding:6px 10px;min-height:0}
 #aRateTicks{position:relative;display:block;height:14px}
@@ -74,6 +74,8 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
 .pop summary{display:flex;align-items:center;list-style:none}
 .pop summary::-webkit-details-marker{display:none}
 .pop[open] summary{border-color:rgba(255,196,107,.6)}
+#tourBar{position:fixed;left:50%;transform:translateX(-50%);top:110px;width:min(620px,calc(100vw - 32px));padding:14px 16px;border-radius:16px;background:rgba(7,11,24,.88);border:1px solid rgba(255,196,107,.4);z-index:5}
+#tourTitle{color:#ffc46b;font-weight:600;font-size:13px;margin-bottom:6px}#tourText{font-size:16px;line-height:1.45}#tourBar .tb{display:flex;gap:8px;margin-top:10px;justify-content:flex-end}
 .evl{display:grid;gap:6px}.evl button{text-align:left;font-size:13px;padding:8px 10px}.evn{margin:0;font-size:12px;color:var(--dim)}
 .pop form{position:absolute;bottom:56px;right:0;width:min(340px,calc(100vw - 32px));max-height:calc(100vh - var(--barH,76px) - 84px);overflow-y:auto;overscroll-behavior:contain;display:grid;gap:10px;padding:16px;border-radius:16px;background:#0a0f1f;border:1px solid var(--edge);box-shadow:0 12px 40px rgba(0,0,0,.6)}
 .pop label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
@@ -169,6 +171,14 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
       <p id="placeMsg">West longitudes are negative.</p>
     </form>
   </details>
+  <details id="tourBox" class="pop">
+    <summary>Tours</summary>
+    <form id="tourForm" onsubmit="return false">
+      <b>Guided tours</b><div id="tourList" class="evl"></div>
+      <label class="chk"><input type="checkbox" id="tVoice" checked> Narration (where the browser has a voice)</label>
+      <p class="evn">The view turns to each object; the clock jumps to a good night. Space or N: next step · Esc: stop.</p>
+    </form>
+  </details>
   <details id="evBox" class="pop">
     <summary>Events</summary>
     <form id="evForm" onsubmit="return false">
@@ -246,7 +256,8 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
   <p id="sHint">Steer with A/D. Columbus ordered due west; keep Polaris on your right hand at the same height and you hold your latitude. Q measures the star in the middle of your view.</p>
 </div>
 <div id="chartBox"><canvas id="chartCv" width="1024" height="640"></canvas></div>
-<p id="credit">Drag to look · scroll to zoom<br>Stars: Hipparcos/Tycho via d3-celestial · planets: Astronomy Engine · Moon: NASA SVS CGI Moon Kit (LRO) · faint &amp; 3D stars: AT-HYG v3.2, Gaia DR3 distances (CC BY-SA 4.0) · PC detail: ESA Gaia DR3, processed by DPAC (CC BY-SA 3.0 IGO) · planet and Earth cloud/night maps: Solar System Scope (CC BY 4.0) · coasts: Natural Earth · 1492 compass variation after Goldsmith &amp; Richardson (1992) · sky brightness &amp; faintest visible stars: Schaefer (1990, 1998), Krisciunas &amp; Schaefer (1991) · satellite orbits: CelesTrak, positions by satellite.js (SGP4) · meteor showers: IMO meteor shower calendar · deep-sky objects: OpenNGC by Mattia Verga (CC BY-SA 4.0), Messier distances from astropixels.com, photos: DSS2 colour (STScI/AURA, Palomar, UK Schmidt) and Pan-STARRS DR1 via the CDS hips2fits service · <span id="sndCredit">sounds are synthesized</span></p>
+<div id="tourBar" hidden><div id="tourTitle"></div><div id="tourText"></div><div class="tb"><button type="button" id="tourNext">Next</button><button type="button" id="tourStop">Stop</button></div></div>
+<p id="credit">Drag to look · scroll to zoom<br>Stars: Hipparcos/Tycho via d3-celestial · planets: Astronomy Engine · Moon: NASA SVS CGI Moon Kit (LRO) · faint &amp; 3D stars: AT-HYG v3.2, Gaia DR3 distances (CC BY-SA 4.0) · PC detail: ESA Gaia DR3, processed by DPAC (CC BY-SA 3.0 IGO) · planet and Earth cloud/night maps: Solar System Scope (CC BY 4.0) · coasts: Natural Earth · 1492 compass variation after Goldsmith &amp; Richardson (1992) · sky brightness &amp; faintest visible stars: Schaefer (1990, 1998), Krisciunas &amp; Schaefer (1991) · tour narration by your browser’s voice · satellite orbits: CelesTrak, positions by satellite.js (SGP4) · meteor showers: IMO meteor shower calendar · deep-sky objects: OpenNGC by Mattia Verga (CC BY-SA 4.0), Messier distances from astropixels.com, photos: DSS2 colour (STScI/AURA, Palomar, UK Schmidt) and Pan-STARRS DR1 via the CDS hips2fits service · <span id="sndCredit">sounds are synthesized</span></p>
 
 <script>// Star data from d3-celestial (c) 2015 Olaf Frohn, BSD-3-Clause; based on the Hipparcos/Tycho catalogs.
 // STARS: base64, 6 bytes/star: uint16 RA (0..65536 = 0..360 deg), uint16 Dec ((d+90)/180*65535), uint8 (mag+2)*25, uint8 (B-V+0.5)*100
@@ -993,7 +1004,7 @@ async function loadSats() {
   EV.tle = n ? 'ready' : 'failed';
   window.__EV = EV;
 }
-function satFrame(ms) {                           // TEME ≈ true equator of date → J2000, and the Sun's direction in TEME, every 10 s of sim time
+function satFrame(ms) {                           // TEME ≈ true equator of date → J2000, and the Sun’s direction in TEME, every 10 s of sim time
   const key = S.lat + ',' + S.lon;
   if (Math.abs(ms - EV.frameMs) < 10000 && key === EV.frameKey) return;
   EV.frameMs = ms; EV.frameKey = key;
@@ -1006,7 +1017,7 @@ function satLook(s, d, gmst, obsEci) {            // topocentric direction (TEME
   const pv = EV.lib.propagate(s.rec, d); if (!pv || !pv.position) return null;
   const p = pv.position, rx = p.x - obsEci.x, ry = p.y - obsEci.y, rz = p.z - obsEci.z, range = Math.hypot(rx, ry, rz), sn = EV.sun;
   const dp = p.x * sn[0] + p.y * sn[1] + p.z * sn[2], perp2 = p.x * p.x + p.y * p.y + p.z * p.z - dp * dp;
-  const lit = dp > 0 || perp2 > 6391 * 6391;      // outside Earth's shadow (a cylinder, with ~20 km of atmosphere)
+  const lit = dp > 0 || perp2 > 6391 * 6391;      // outside Earth’s shadow (a cylinder, with ~20 km of atmosphere)
   const cph = Math.max(-1, Math.min(1, -(rx * sn[0] + ry * sn[1] + rz * sn[2]) / range)), ph = Math.acos(cph);
   const F = Math.max(1e-3, Math.sin(ph) + (Math.PI - ph) * cph);   // diffuse sphere, standard magnitude defined at phase 90°, 1000 km
   return { x: rx / range, y: ry / range, z: rz / range, range, lit, mag: s.std + 5 * Math.log10(range / 1000) - 2.5 * Math.log10(F), p };
@@ -1107,7 +1118,7 @@ const SHOWERS = [
     zhr: a[6], v: a[7], r: a[8], from: a[9], to: a[10], B: a[11], dra: a[12], ddec: a[13], target: null, zhrNow: 0, hrNow: 0, rad: [0, 0, 1] }));
 const precessLam = ms => 1.397 * ((ms - 946728000000) / 3.15576e12);   // J2000 solar longitude → of date (degrees)
 let ECL_ROT = null;
-function solarLon(ms) {                           // solar longitude on the J2000 ecliptic, degrees (the IMO's convention)
+function solarLon(ms) {                           // solar longitude on the J2000 ecliptic, degrees (the IMO’s convention)
   if (!ECL_ROT) ECL_ROT = Astro.Rotation_EQJ_ECL();
   const t = Astro.MakeTime(new Date(ms)), v = Astro.RotateVector(ECL_ROT, Astro.GeoVector(Astro.Body.Sun, t, true));
   return ((Math.atan2(v.y, v.x) / D2R) % 360 + 360) % 360;
@@ -1189,6 +1200,239 @@ function updateMeteors(dt, ms) {
 }
 
 if (Astro) setTimeout(loadSats, 1500);
+
+
+// ---------- guided tours: captions, narration where the browser has voices, a guide arrow in VR, the view turned on a computer ----------
+// t: what to look at (a star, planet, deep-sky object, or [ra, dec, name]); x: what to say; fov: zoom on a computer
+const TOURS = [
+  { id: 'tonight', name: 'Tonight’s sky', when: 'tonight' },
+  { id: 'winter', name: 'Orion and the winter stars', when: [1, 20, 21], steps: [
+    { t: 'Betelgeuse', x: 'Start with Orion, the hunter. His red shoulder is Betelgeuse (参宿四), a red supergiant around 550 light years away. Put it where the Sun is and it would reach past the orbit of Mars.' },
+    { t: 'Rigel', x: 'Diagonally across is Rigel (参宿七), a blue supergiant about 860 light years away and tens of thousands of times as luminous as the Sun.' },
+    { t: 'Alnilam', x: 'Three stars in a row make Orion’s Belt: Alnitak, Alnilam and Mintaka. In Chinese astronomy they are the heart of the Shen mansion, 参宿.' },
+    { t: 'M42', fov: 8, x: 'Below the belt hangs his sword. Its fuzzy middle star is the Orion Nebula, a cloud of gas 1,350 light years away where new stars are being born. Press X for the telescope to see it close up.' },
+    { t: 'Sirius', x: 'Follow the belt down to the left to Sirius (天狼星), the brightest star of the night sky, only 8.6 light years away. A tiny white dwarf, the dense core left by a star, circles it.' },
+    { t: 'Aldebaran', x: 'Follow the belt up to the right to Aldebaran (毕宿五), the orange eye of Taurus, 65 light years away. The V of stars around it, the Hyades, is a real cluster, but Aldebaran only lies in front of it.' },
+    { t: 'M45', fov: 10, x: 'Keep going to the Pleiades (昴星团, 昴宿), a young cluster about 444 light years away. Most people see six or seven stars; the telescope shows dozens, and photos show blue dust lit by them.' },
+    { t: 'Capella', x: 'Sirius, Procyon, Pollux, Capella, Aldebaran and Rigel make a huge ring, the Winter Hexagon. Capella (五车二) at the top is really two yellow giant stars circling each other.' }] },
+  { id: 'summer', name: 'The Summer Triangle and the Milky Way’s heart', when: [8, 10, 22], steps: [
+    { t: 'Vega', x: 'High up is Vega (织女星), 25 light years away. Earth’s axis slowly wobbles, so Vega was the pole star about 14,000 years ago and will be again in about 12,000 years.' },
+    { t: 'Deneb', x: 'Deneb (天津四) marks the tail of Cygnus, the swan. It looks about as bright as Vega but is around a hundred times farther away, so it is one of the most luminous stars the eye can see.' },
+    { t: 'Altair', x: 'Altair (牛郎星, 河鼓二) completes the Summer Triangle. It spins so fast, about once every nine hours, that it bulges at its equator.' },
+    { t: 'Albireo', x: 'Halfway along the swan’s neck is Albireo (辇道增七). In the telescope it becomes a golden star and a blue one, one of the prettiest colour pairs in the sky.' },
+    { t: 'M57', fov: 3, x: 'Between Vega and Albireo is the Ring Nebula: a shell of gas thrown off by a dying star, a few thousand light years away. Zoom right in with the telescope.' },
+    { t: 'M13', fov: 4, x: 'In Hercules is M13, the Great Globular Cluster: several hundred thousand stars packed into a ball about 145 light years across, 25,000 light years away.' },
+    { t: 'Antares', x: 'Low in the south is Antares (心宿二), the red heart of the Scorpion. Its name means rival of Mars. In ancient China it was 大火, the Great Fire, whose evening position marked the seasons.' },
+    { t: 'M8', fov: 20, x: 'Above the spout of Sagittarius, the Milky Way is at its brightest: that is the direction of our galaxy’s centre, about 26,000 light years away. The Lagoon Nebula, M8, glows in the middle of it.' }] },
+  { id: 'autumn', name: 'Andromeda and the autumn sky', when: [10, 20, 21], steps: [
+    { t: 'Alpheratz', x: 'Four stars make the Great Square of Pegasus. Its corner star Alpheratz (壁宿二) actually belongs to Andromeda, the chained princess.' },
+    { t: 'Mirach', x: 'From Alpheratz, step along Andromeda to the orange star Mirach (奎宿九).' },
+    { t: 'M31', fov: 12, x: 'Just above it is the Andromeda Galaxy (仙女座星系), 2.5 million light years away: the farthest thing most people can see without a telescope, a spiral of roughly a trillion stars, heading our way.' },
+    { t: 'M33', fov: 10, x: 'On the other side of Mirach lies the Triangulum Galaxy (三角座星系), about 2.9 million light years away. It is faint and spread out: you need a dark sky.' },
+    { t: 'NGC 869', fov: 6, x: 'Between Perseus and Cassiopeia is the Double Cluster (英仙座双星团): two young star clusters side by side, about 7,500 light years away. Lovely in the telescope.' },
+    { t: 'Algol', x: 'Algol (大陵五), the Demon Star, fades for a few hours every 2.87 days, when a dimmer companion star passes in front of it.' }] },
+  { id: 'spring', name: 'Spring: from the Big Dipper to Arcturus and Spica', when: [4, 20, 22], steps: [
+    { t: 'Dubhe', x: 'High in the north is the Big Dipper. The two stars at the end of its bowl, Merak and Dubhe, point to the pole star.' },
+    { t: 'Polaris', x: 'Polaris (北极星, 勾陈一) sits almost exactly above Earth’s north pole, so the whole sky turns around it. Its height above the horizon equals your latitude.' },
+    { t: 'Arcturus', x: 'Follow the curve of the Dipper’s handle: arc to Arcturus (大角), an orange giant 37 light years away, the brightest star north of the celestial equator.' },
+    { t: 'Spica', x: 'Keep the curve going and speed on to Spica (角宿一): two hot blue stars so close together that they orbit each other in four days.' },
+    { t: 'Regulus', x: 'The backward question mark of Leo ends in Regulus (轩辕十四), a star spinning so fast that it is not far from flying apart.' },
+    { t: 'M44', fov: 6, x: 'Between Leo and Gemini is the Beehive Cluster (蜂巢星团). Chinese astronomers called this misty patch 积尸气, inside the Ghost mansion, 鬼宿.' },
+    { t: 'M87', fov: 6, x: 'Between Leo and Virgo lies the Virgo Cluster of galaxies, tens of millions of light years away. Its giant galaxy M87 holds the first black hole ever photographed, in 2019.' }] },
+  { id: 'cowherd', name: '牛郎织女 The Cowherd and the Weaver Girl', when: [8, 10, 22], steps: [
+    { t: 'Vega', x: 'In Chinese legend, Vega is 织女, the Weaver Girl, a daughter of heaven who wove the clouds. She fell in love with a cowherd on Earth.' },
+    { t: 'Altair', x: 'Across the Milky Way shines Altair, 牛郎, the Cowherd, called 河鼓二 in the old star charts. Heaven parted the two with the River of Heaven, 天河.' },
+    { t: 'Tarazed', x: 'The fainter stars on either side of Altair, 河鼓一 and 河鼓三, are their two children, carried by the Cowherd in baskets on a shoulder pole.' },
+    { t: [288, 24, 'the River of Heaven 天河'], x: 'Once a year, on the seventh night of the seventh lunar month, 七夕, magpies make a bridge across the river so that the couple can meet.' },
+    { t: 'Deneb', x: 'Deneb, higher up the Milky Way, is 天津四, part of 天津, the Heavenly Ford: a place to cross the river.' },
+    { t: 'Vega', x: 'In reality the two stars are about 15 light years apart: a message from the Weaver Girl would take 15 years to reach the Cowherd.' }] },
+  { id: 'dipper', name: '北斗与紫微垣 The Northern Dipper and the Purple Enclosure', when: [4, 20, 22], steps: [
+    { t: 'Dubhe', x: 'The seven stars of 北斗, the Northern Dipper, are, from the bowl to the handle: 天枢, 天璇, 天玑, 天权, 玉衡, 开阳 and 摇光. This first one, 天枢, is Dubhe.' },
+    { t: 'Alkaid', x: 'In ancient China the handle told the seasons: 斗柄东指，天下皆春. When it points east at dusk it is spring everywhere; south, summer; west, autumn; north, winter.' },
+    { t: 'Mizar', x: 'Look closely at 开阳, Mizar, at the bend of the handle. The faint star beside it, 辅 or Alcor, was a test of good eyesight.' },
+    { t: 'Polaris', x: 'The bowl points to the pole. The ring of stars around it is 紫微垣, the Purple Forbidden Enclosure, the emperor’s palace in the sky, which gave Beijing’s Forbidden City, 紫禁城, its name.' },
+    { t: 'Kochab', x: 'Polaris is only today’s pole star. About three thousand years ago the pole lay nearer Kochab, 北极二, called 帝, the Emperor.' }] }];
+// short facts for the stars a 'tonight' tour may pick
+const STAR_FACT = {
+  Sirius: 'the brightest star of the night sky, only 8.6 light years away', Canopus: 'the second-brightest star, a supergiant about 310 light years away; in China, 老人星, the Old Man star of long life',
+  Arcturus: 'an orange giant 37 light years away', 'Rigil Kentaurus': 'part of the nearest star system to the Sun, 4.4 light years away', Vega: 'the Weaver Girl of Chinese legend, 25 light years away',
+  Capella: 'really two yellow giant stars circling each other, 43 light years away', Rigel: 'a blue supergiant about 860 light years away', Procyon: '11.5 light years away, one of our nearest neighbours',
+  Achernar: 'one of the flattest stars known, spinning so fast it bulges', Betelgeuse: 'a red supergiant around 550 light years away that would reach past Mars if it replaced the Sun',
+  Altair: 'the Cowherd of Chinese legend, spinning once every nine hours', Aldebaran: 'the orange eye of Taurus, 65 light years away', Spica: 'two hot blue stars orbiting each other every four days',
+  Antares: 'the red heart of the Scorpion; its name means rival of Mars', Pollux: 'an orange giant 34 light years away, with a planet', Fomalhaut: 'a young star 25 light years away ringed by a disc of dust',
+  Deneb: 'one of the most luminous stars the eye can see, far beyond the others', Regulus: 'a star spinning so fast that it is not far from flying apart', Polaris: 'the pole star; its height equals your latitude' };
+const DSO_TONIGHT = ['M31', 'M42', 'M45', 'NGC 5139', 'LMC', 'SMC', 'M13', 'M8', 'M44', 'NGC 869', 'M22', 'M7'];
+const DSO_FACT = { M31: 'the Andromeda Galaxy, 2.5 million light years away, the farthest thing most people can see without a telescope',
+  M42: 'the Orion Nebula, where new stars are being born, 1,350 light years away', M45: 'the Pleiades, a young cluster about 444 light years away',
+  'NGC 5139': 'Omega Centauri, the biggest globular cluster of our galaxy, about ten million stars', LMC: 'the Large Magellanic Cloud, a small galaxy orbiting ours, 160,000 light years away',
+  SMC: 'the Small Magellanic Cloud, another companion galaxy, 200,000 light years away', M13: 'the Great Globular Cluster in Hercules, several hundred thousand stars',
+  M8: 'the Lagoon Nebula, near the direction of our galaxy’s centre', M44: 'the Beehive Cluster, 积尸气 to Chinese astronomers', 'NGC 869': 'the Double Cluster, two young clusters side by side',
+  M22: 'a bright globular cluster in Sagittarius, 10,000 light years away', M7: 'Ptolemy’s Cluster, a bright open cluster below the Scorpion’s tail' };
+const PLANET_FACT = { Mercury: 'It is the planet closest to the Sun, never far from it in the sky, so it shows only near dusk or dawn.',
+  Venus: 'It is the brightest planet, wrapped in clouds of sulphuric acid over a surface hotter than an oven, about 465 °C.',
+  Mars: 'It looks red because its dust is rich in iron oxide: rust.', Jupiter: 'It is the largest planet; binoculars show up to four of its moons, first seen by Galileo in 1610.',
+  Saturn: 'Its rings are made mostly of chunks of water ice.' };
+
+const TOUR = { on: false, tour: null, steps: [], i: -1, t0: 0, spoken: false, seen: 0, target: null, lines: false, utter: null, voice: null };
+S.voice = true;
+const tourC = document.createElement('canvas'); tourC.width = 1024; tourC.height = 300;
+const tourTex = new THREE.CanvasTexture(tourC); tourTex.colorSpace = THREE.SRGBColorSpace;
+const tourM = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8 * 300 / 1024), new THREE.MeshBasicMaterial({ map: tourTex, transparent: true, depthTest: false, depthWrite: false }));
+tourM.renderOrder = 10; tourM.visible = false; scene.add(tourM);
+const arrowC = document.createElement('canvas'); arrowC.width = arrowC.height = 128;
+{ const x = arrowC.getContext('2d'); x.fillStyle = 'rgba(255,196,107,.95)'; x.beginPath(); x.moveTo(118, 64); x.lineTo(34, 16); x.lineTo(54, 64); x.lineTo(34, 112); x.closePath(); x.fill(); }
+const arrowTex = new THREE.CanvasTexture(arrowC); arrowTex.colorSpace = THREE.SRGBColorSpace;
+const arrowM = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.09), new THREE.MeshBasicMaterial({ map: arrowTex, transparent: true, depthTest: false, depthWrite: false }));
+arrowM.renderOrder = 11; arrowM.visible = false; scene.add(arrowM);
+function tourTarget(t) {
+  if (!t) return null;
+  if (Array.isArray(t)) return { v: radecVec(t[0], t[1]), name: t[2], sub: '' };
+  const d = DSO.byId.get(t); if (d) return d.target || { v: d.v, name: d.id + ' ' + d.en, sub: '', dso: d };
+  if (bodyT[t]) return bodyT[t];
+  return targets.find(x => x.name === t || x.name.startsWith(t + '  ')) || null;
+}
+const altOf = tg => tg ? Math.asin(Math.max(-1, Math.min(1, toWorld(tg.v)[1]))) / D2R : 90;
+function tonightSteps() {                         // built from what is actually up: the Moon, bright planets, stars, deep-sky objects, events
+  const ms = simMs(), steps = [], up = (tg, a = 12) => tg && altOf(tg) > a;
+  steps.push({ x: `Here is tonight’s sky over ${S.place || 'here'}. Follow the arrow, or press the trigger to move on.` });
+  if (Astro && up(bodyT.Moon, 3)) {
+    const ph = Astro.MoonPhase(new Date(ms)), f = Astro.Illumination(Astro.Body.Moon, new Date(ms)).phase_fraction;
+    const name = ph < 22 || ph > 338 ? 'a thin crescent' : ph < 68 ? 'a waxing crescent' : ph < 112 ? 'at first quarter' : ph < 158 ? 'waxing gibbous' : ph < 202 ? 'full' : ph < 248 ? 'waning gibbous' : ph < 292 ? 'at last quarter' : 'a waning crescent';
+    steps.push({ t: 'Moon', x: `The Moon is ${name}, ${Math.round(f * 100)}% lit. It moves its own width eastward against the stars every hour.` + (f > 0.5 ? ' Its light hides the fainter stars and the Milky Way tonight.' : '') });
+  }
+  if (Astro) PLANETS.map(p => p[0]).map((n, i) => [n, planetMag[i]]).filter(([n]) => up(bodyT[n], 5)).sort((a, b) => a[1] - b[1]).slice(0, 3)
+    .forEach(([n]) => steps.push({ t: n, x: `That bright point is ${n} (${ZH[n]}). ${PLANET_FACT[n]}` }));
+  NAMED.filter(r => STAR_FACT[r[3]]).map(r => [r[3], r[2]]).filter(([n]) => up(tourTarget(n), 15)).sort((a, b) => a[1] - b[1]).slice(0, 3)
+    .forEach(([n]) => steps.push({ t: n, x: `${n} is ${STAR_FACT[n]}.` }));
+  DSO_TONIGHT.filter(id => up(tourTarget(id), 20)).slice(0, 2).forEach(id => steps.push({ t: id, fov: 10, x: `This is ${DSO_FACT[id]}. Press X for the telescope to see it closer.` }));
+  if (Astro) { showerState(ms); const sh = SHOWERS.filter(s => s.zhrNow > 2).sort((a, b) => b.hrNow - a.hrNow)[0];
+    if (sh) steps.push({ rad: sh, x: `The ${sh.name} (${sh.zh}) are active: about ${Math.max(1, Math.round(sh.hrNow))} meteors an hour from here now, flying away from this point in the sky.` }); }
+  const pass = (EV.passes || []).find(p => p.start > ms && p.start < ms + 14 * 36e5);
+  if (pass) steps.push({ x: `${pass.s.name} passes over tonight at ${fmtClock(pass.start)}, up to ${Math.round(pass.maxEl)}° high. Open Events to jump there.` });
+  steps.push({ x: 'That’s tonight’s sky. Hold A for more tours, or just look around.' });
+  return steps;
+}
+function nextDate(mo, day, hour) {                // the next such evening at the chosen place, moved to the night with the least moonlight within two weeks
+  const now = simMs(), y = new Date(now + placeOff(now)).getUTCFullYear();
+  let base = now;
+  for (const yy of [y, y + 1]) { const d = new Date(Date.UTC(yy, mo - 1, day, hour)); const t = d.getTime() - placeOff(d.getTime()); if (t > now - 864e5) { base = t; break; } }
+  if (!Astro) return base;
+  const obs = new Astro.Observer(S.lat, S.lon, 0);
+  let best = base, bestV = Infinity;
+  for (let k = -14; k <= 14; k++) {
+    const t = base + k * 864e5; if (t < now - 864e5) continue;
+    const time = Astro.MakeTime(new Date(t)), eq = Astro.Equator(Astro.Body.Moon, time, obs, true, true), alt = Astro.Horizon(time, obs, eq.ra, eq.dec, 'normal').altitude;
+    const v = (alt > -2 ? Astro.Illumination(Astro.Body.Moon, time).phase_fraction : 0) + Math.abs(k) * 0.004;   // moonlight, then closeness to the date
+    if (v < bestV) { bestV = v; best = t; }
+  }
+  return best;
+}
+function startTour(id) {
+  const tour = TOURS.find(t => t.id === id); if (!tour) return;
+  if (MENU.open) openMenu(false);
+  if (TR.on) setTravel(false); if (SAIL.on) setSail(false);
+  if (tour.when === 'tonight') {
+    if (skyP.sunAlt > -12 || !Astro) { let t = atClock(simMs(), 21) + 30 * 60e3; if (t < simMs() - 3 * 36e5) t += 864e5; jumpTo(t); updateBodies(simMs()); applySky(); }
+    else jumpTo(simMs());
+  } else { jumpTo(nextDate(...tour.when)); lastBodyMs = NaN; updateBodies(simMs()); }
+  adaptT = 1800;                                  // start the tour with eyes used to the dark, as if you had been out for a while
+  TOUR.lines = S.lines; if (!S.lines) setToggle('lines', true);
+  Object.assign(TOUR, { on: true, tour, steps: [], i: -1, pending: 3, target: null });   // the steps are made once the sky has turned to the new time
+  TOUR.when = tour.when === 'tonight' ? '' : ` · ${fmtDay(simMs())} ${fmtClock(simMs())}`;
+  flash(tour.name + (TOUR.when ? TOUR.when : ''), 2.5);
+}
+function tourGo(i) {
+  if (i >= TOUR.steps.length) { endTour(true); return; }
+  const st = TOUR.steps[i]; TOUR.i = i; TOUR.t0 = performance.now(); TOUR.spoken = false; TOUR.seen = 0;
+  TOUR.target = st.rad ? st.rad.target || { v: st.rad.rad, name: st.rad.name + ' radiant', sub: '' } : tourTarget(st.t);
+  let text = st.x;
+  if (TOUR.target && altOf(TOUR.target) < 2) text += ' (It is below your horizon at the moment.)';
+  TOUR.text = text;
+  drawTourPanel(); placeTour(true); say(text);
+  if (!renderer.xr.isPresenting && TOUR.target) {  // on a computer, turn the view there
+    const v = toWorld(TOUR.target.v); TOUR.aim = { yaw: Math.atan2(-v[0], -v[2]), pitch: Math.asin(v[1]), t0: performance.now(), y0: look.yaw, p0: look.pitch };
+    if (st.fov) setFov(st.fov); else if (camera.fov < 30) setFov(60);
+  }
+  tourDom();
+}
+function endTour(done) {
+  if (!TOUR.on) return;
+  TOUR.on = false; tourM.visible = arrowM.visible = false; TOUR.target = null;
+  try { speechSynthesis.cancel(); } catch (e) {}
+  if (!TOUR.lines && S.lines) setToggle('lines', false);
+  flash(done ? 'End of the tour' : 'Tour stopped', 2); tourDom();
+}
+function tourNext() { if (TOUR.on) tourGo(TOUR.i + 1); }
+function say(text) {                              // English narration; Chinese names stay in the captions
+  const plain = text.replace(/\s*[（(][^)）]*[\u3400-\u9fff][^)）]*[)）]/g, '').replace(/[\u3400-\u9fff，。；：！？、]+/g, '').replace(/\s+([,.])/g, '$1').replace(/\s{2,}/g, ' ');
+  const words = plain.split(/\s+/).length, done = () => { TOUR.spoken = true; };
+  let ok = false;
+  try {
+    if (S.voice && window.speechSynthesis) {
+      speechSynthesis.cancel();
+      if (!TOUR.voice) { const vs = speechSynthesis.getVoices(); TOUR.voice = vs.find(v => /en[-_]/i.test(v.lang) && /natural|online|google/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang)) || null; }
+      const u = new SpeechSynthesisUtterance(plain); u.lang = 'en-US'; if (TOUR.voice) u.voice = TOUR.voice; u.rate = 0.98;
+      u.onend = done; u.onerror = done; speechSynthesis.speak(u); TOUR.utter = u; ok = true;
+      setTimeout(done, (words / 1.6 + 4) * 1000);   // in case the voice never reports the end
+    }
+  } catch (e) {}
+  if (!ok) setTimeout(done, (words / 2.6 + 2) * 1000);   // reading time
+}
+function drawTourPanel() {
+  const x = tourC.getContext('2d'); x.clearRect(0, 0, 1024, 300);
+  x.fillStyle = 'rgba(7,11,24,.9)'; x.beginPath(); x.roundRect(4, 4, 1016, 292, 24); x.fill();
+  x.strokeStyle = 'rgba(255,196,107,.4)'; x.lineWidth = 2; x.stroke();
+  x.textBaseline = 'middle'; x.font = `600 24px ${FONT}`; x.fillStyle = '#ffc46b';
+  x.fillText(`${TOUR.tour.name}${TOUR.when || ''} · ${TOUR.i + 1} of ${TOUR.steps.length}`, 28, 32, 968);
+  let size = 30, lines;
+  for (; size >= 20; size -= 2) {
+    x.font = `500 ${size}px ${FONT}`; lines = []; let cur = '';
+    for (const w of TOUR.text.split(' ')) { const t = cur ? cur + ' ' + w : w; if (x.measureText(t).width > 960 && cur) { lines.push(cur); cur = w; } else cur = t; }
+    lines.push(cur); if (lines.length * size * 1.3 <= 190) break;
+  }
+  x.fillStyle = '#eef1f8'; lines.forEach((l, i) => x.fillText(l, 28, 74 + size * 1.3 * (i + 0.5)));
+  x.font = `500 21px ${FONT}`; x.fillStyle = '#aab6d2'; x.fillText('right trigger: next · B: stop the tour', 28, 276);
+  tourTex.needsUpdate = true;
+}
+function placeTour(force) {
+  if (!renderer.xr.isPresenting) { tourM.visible = false; return; }
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+  if (!force && tourM.visible && f.angleTo(tourM.position.clone().sub(camera.position)) < 0.75) return;
+  tourM.position.copy(camera.position).addScaledVector(f, 1.5).addScaledVector(u, -0.52); tourM.up.copy(u); tourM.lookAt(camera.position);
+  tourM.visible = true;
+}
+function tourUpdate() {
+  if (!TOUR.on) return;
+  if (TOUR.pending > 0) { if (--TOUR.pending === 0) { TOUR.steps = TOUR.tour.when === 'tonight' ? tonightSteps() : TOUR.tour.steps; tourGo(0); } return; }
+  const now = performance.now(), xr = renderer.xr.isPresenting;
+  if (xr) placeTour(false); else tourM.visible = false;
+  if (!xr && TOUR.aim) {                           // ease the computer’s view round to the target
+    const k = Math.min(1, (now - TOUR.aim.t0) / 1600), e = k * k * (3 - 2 * k);
+    let dy = TOUR.aim.yaw - TOUR.aim.y0; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    look.yaw = TOUR.aim.y0 + dy * e; look.pitch = TOUR.aim.p0 + (TOUR.aim.pitch - TOUR.aim.p0) * e;
+    if (k >= 1) TOUR.aim = null;
+  }
+  const tg = TOUR.target;
+  let ang = 0;
+  if (tg) {
+    const w = toWorld(tg.v), wv = new THREE.Vector3(w[0], w[1], w[2]), f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    ang = f.angleTo(wv) / D2R;
+    if (ang < (xr ? 8 : Math.max(4, camera.fov * 0.2))) { if (!TOUR.seen) TOUR.seen = now; } else if (ang > 15) TOUR.seen = 0;
+    if (xr && ang > 14 && altOf(tg) > 0) {         // guide arrow at the edge of the view, pointing the way
+      const u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), r = new THREE.Vector3().crossVectors(f, u);
+      const dx = wv.dot(r), dy = wv.dot(u), n = Math.hypot(dx, dy) || 1;
+      arrowM.position.copy(camera.position).addScaledVector(f, 1.4).addScaledVector(r, dx / n * 0.3).addScaledVector(u, dy / n * 0.22);
+      arrowM.quaternion.copy(camera.quaternion); arrowM.rotateZ(Math.atan2(dy, dx)); arrowM.visible = true;
+    } else arrowM.visible = false;
+  } else arrowM.visible = false;
+  // move on by itself once the words are done and the object has been looked at (or there is nothing to look at)
+  if (TOUR.spoken && (!tg || altOf(tg) < 2 || (TOUR.seen && now - TOUR.seen > 2500)) && now - TOUR.t0 > 4000) tourGo(TOUR.i + 1);
+}
+function tourDom() {                              // the caption bar on a computer
+  const bar = $('tourBar'); if (!bar) return;
+  bar.hidden = !TOUR.on || renderer.xr.isPresenting;
+  if (TOUR.on) { $('tourTitle').textContent = `${TOUR.tour.name}${TOUR.when || ''} · ${TOUR.i + 1} of ${TOUR.steps.length}`; $('tourText').textContent = TOUR.text; }
+}
 
 function updateBodies(ms) {
   if (!Astro) return;
@@ -1514,6 +1758,10 @@ function menuSections() {
         'Resolution on a PC comes from Link: Render resolution in the Meta Horizon Link app.']]];
   }
   if (MENU.tab === 'events') return eventSections();
+  if (MENU.tab === 'tours') return [
+    ['Guided tours (the clock jumps to a good night for each)', TOURS.map(t => [[t.name + (TOUR.on && TOUR.tour === t ? ' · running' : ''), () => startTour(t.id), true]])],
+    ['During a tour', [[['Narration: ' + onOff(S.voice), () => { S.voice = !S.voice; if (!S.voice) try { speechSynthesis.cancel(); } catch (e) {} flash('Narration ' + onOff(S.voice), 1.5); }, true],
+      ['Stop the tour', () => endTour(), TOUR.on]], 'Right trigger: next step · B: stop. An arrow points the way when the object is out of view.']]];
   if (MENU.tab === 'travel') return [
     ['Fly to', [
       [['Galactic centre', () => travelTo('Galactic centre'), trv], ['Above the Milky Way', () => travelTo('above'), trv]],
@@ -1577,7 +1825,7 @@ function drawMenu(force) {
   x.font = `500 22px ${FONT}`; x.fillStyle = '#aab6d2'; x.fillText('point with the right controller · trigger to choose · B or A to close', 230, 48);
   MENU.rects = []; let y = 86;
   { let bx = 36;                                  // tabs
-    for (const [id, name] of [['sky', 'Sky'], ['events', 'Events'], ['place', 'Place & time'], ['travel', 'Travel'], ['headset', 'Headset']]) {
+    for (const [id, name] of [['sky', 'Sky'], ['events', 'Events'], ['tours', 'Tours'], ['place', 'Place & time'], ['travel', 'Travel'], ['headset', 'Headset']]) {
       x.font = `600 27px ${FONT}`; const w = x.measureText(name).width + 48, idx = MENU.rects.length, sel = MENU.tab === id;
       MENU.rects.push({ x: bx, y, w, h: 56, act: () => { MENU.tab = id; } });
       x.fillStyle = sel ? 'rgba(255,196,107,.22)' : idx === MENU.hover ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.05)'; x.beginPath(); x.roundRect(bx, y, w, 56, 28); x.fill();
@@ -1929,6 +2177,9 @@ $('tBack').onclick = () => shiftTime(-1);
 $('tFwd').onclick = () => shiftTime(1);
 $('tNow').onclick = nowTime;
 $('speed').onchange = e => { if (ANIM.active) animStop(); S.speed = +e.target.value; };
+TOURS.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t.name; b.onclick = () => { $('tourBox').open = false; startTour(t.id); }; $('tourList').append(b); });
+$('tVoice').onchange = e => { S.voice = e.target.checked; if (!S.voice) try { speechSynthesis.cancel(); } catch (x) {} };
+$('tourNext').onclick = () => tourNext(); $('tourStop').onclick = () => endTour();
 $('evBox').addEventListener('toggle', () => { if ($('evBox').open) { if (EV.tle === 'idle') loadSats(); fillEvents(); } });
 
 for (const d of document.querySelectorAll('details.pop')) d.addEventListener('toggle', () => {
@@ -2086,6 +2337,8 @@ addEventListener('keydown', e => {
     else if (k === '-' || k === '=' || k === '+') { S.gain = Math.min(4, Math.max(0.25, S.gain * (k === '-' ? 0.85 : 1.18))); $('gain').value = Math.log(S.gain).toFixed(2); }
     return;
   }
+  if (TOUR.on && (k === ' ' || k === 'n' || k === 'arrowright')) { e.preventDefault(); tourNext(); return; }
+  if (TOUR.on && k === 'escape') { endTour(); return; }
   if (k === 't') { setTravel(!TR.on); return; }
   if (TR.on) {
     if (k === 'g') $('tGo').click(); else if (k === 'h') goHome(); else if (k === 'b') $('tBig').click(); else if (k === 'v') $('tWarp').click();
@@ -3430,7 +3683,7 @@ $('sRate').onchange = e => { SAIL.rate = +e.target.value; };
 $('sMotion').onchange = e => { SAIL.motion = e.target.value; try { localStorage.setItem('vrsky-sail-motion', SAIL.motion); } catch (er) {} if (SAIL.motion === 'steady') resetRide(); };
 $('sNew').onclick = () => { newVoyage(); saveVoyage(); toast('A new voyage: 8 September 1492, off El Hierro, at dusk.', 5); };
 $('sLeave').onclick = () => setSail(false);
-window.__SV = SV; window.__metScreen = () => { const A = metGeo.attributes.aA, B = metGeo.attributes.aB, M = metGeo.attributes.aM, out = []; const t = metU.uT.value; for (let i = 0; i < MET_N; i++) { const k = i * 4; if (!M.getY(k)) continue; const f = Math.min(1, Math.max(0, (t - M.getX(k)) / M.getY(k))); const v = new THREE.Vector3(A.getX(k) + (B.getX(k) - A.getX(k)) * f, A.getY(k) + (B.getY(k) - A.getY(k)) * f, A.getZ(k) + (B.getZ(k) - A.getZ(k)) * f).normalize().multiplyScalar(470); sky.localToWorld(v); v.project(camera); out.push([((v.x + 1) / 2 * innerWidth).toFixed(0), ((1 - v.y) / 2 * innerHeight).toFixed(0), v.z.toFixed(3), f.toFixed(2)]); } return JSON.stringify(out); }; window.__metDbg = () => { const M = metGeo.attributes.aM.array, out = []; for (let i = 0; i < MET_N; i++) out.push(M[i * 16].toFixed(1) + '/' + M[i * 16 + 1].toFixed(2) + '/' + M[i * 16 + 2].toFixed(2)); return out.join(' ') + ' uT ' + metU.uT.value.toFixed(1) + ' vis ' + meteors.visible; }; window.__jump = ms => jumpTo(ms); window.__spawnMeteors = n => { const sh = SHOWERS.find(x => x.code === 'GEM'); sh.rad = radecVec(sh.ra, sh.dec); const t = performance.now() / 1000; for (let i = 0; i < n; i++) spawnMeteor(sh.rad, sh.v, 1.6, t - Math.random() * 0.3); const M = metGeo.attributes.aM; for (let i = 0; i < M.count; i++) M.setY(i, M.getY(i) * 20); M.needsUpdate = true; return n; }; window.__aimSat = id => { const s = EV.sats.find(x => x.id === id); const v = window.__toWorldDir(s.target.v); window.__lookYP(Math.atan2(-v[0], -v[2]), Math.asin(v[1])); return [s.lit, s.mag.toFixed(1), (Math.asin(v[1]) * 57.3).toFixed(1)]; }; window.__passLines = () => (EV.passes || []).slice(0, 6).map(passLine).join('\n'); window.__showers = () => { showerState(simMs()); return SHOWERS.filter(s => s.zhrNow > 0).map(s => s.name + ' zhr ' + s.zhrNow.toFixed(1) + ' hr ' + s.hrNow.toFixed(1)).join('; ') + ' | lam ' + solarLon(simMs()).toFixed(2) + ' | next ' + nextPeaks(simMs(), 3).map(p => p.sh.name + ' ' + fmtDay(p.ms)).join(', '); }; window.__goFirstPass = () => { const p = (EV.passes || [])[0]; if (!p) return null; goPass(p); return passLine(p); }; window.__setMoon = v => { SKY.moon = v; applySky(); }; window.__endXR = () => { const x = renderer.xr.getSession(); return x ? x.end() : null; }; window.__layerAA = () => { const L = renderer.xr.getSession() && renderer.xr.getSession().renderState.baseLayer; return L ? L.antialias : null; }; window.__uViewH = () => starU.uViewH.value; window.__flashPNG = () => flashC.toDataURL('image/png'); window.__eyeY = () => renderer.xr.getCamera().position.y; window.__menuTab = t => { MENU.tab = t; }; window.__galTex = (k, x0, y0, w) => { const D = TR.gal.discs[k], px = new Uint8Array(w * w * 4); renderer.readRenderTargetPixels(D.rt, x0, y0, w, w, px); const c = document.createElement('canvas'); c.width = c.height = w; const id = c.getContext('2d').createImageData(w, w); for (let i = 0; i < w * w; i++) { for (let j = 0; j < 3; j++) id.data[i * 4 + j] = px[i * 4 + j]; id.data[i * 4 + 3] = 255; } c.getContext('2d').putImageData(id, 0, 0); return c.toDataURL('image/png'); }; window.__GALF = { ex: GAL_EX, ey: GAL_EY, n: GAL_NORTH }; window.__hudPNG = () => hudC.toDataURL('image/png'); window.__toWorldDir = v => toWorld(v); window.__setFov = f => setFov(f); window.__GAL_ABOVE = GAL_ABOVE; window.__flash = (t) => flash(t); window.__menu = { open: o => openMenu(o), draw: () => { drawMenu(true); return menuC.toDataURL('image/png'); }, rects: () => MENU.rects.length, isOpen: () => MENU.open, labels: () => MENU.rects.map((r, i) => i), btnWorld: i => { const r = MENU.rects[i]; if (!r) return null; const v = new THREE.Vector3(((r.x + r.w / 2) / 1024 - 0.5) * MENU_W, (0.5 - (r.y + r.h / 2) / 980) * MENU_H, 0); menuM.localToWorld(v); return v.toArray(); } }; window.__state = () => ({ tr: TR.on, atHome: !!TR.atHome, auto: TR.auto && TR.auto.name, menu: MENU.open, hud: hud.visible, flash: flashM.visible, tel: tel.on, offset: S.offset, lines: S.lines, sound: S.sound, yaw: S.yaw, skyMoon: SKY.moon, anim: ANIM.active, playing: ANIM.playing }); window.__bench = n => { const gl = renderer.getContext(), px = new Uint8Array(4); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t0) / n; }; window.__altaz = (ra, dec) => { const w = toWorld(radecVec(ra, dec)); return [Math.asin(w[1]) / D2R, Math.atan2(w[0], -w[2]) / D2R]; }; window.__sky = () => ({ SKY: { ...SKY }, faint: { ...faintNow }, K: SKY_K, gain: S.gain, adapt: adaptF }); window.__SAIL = SAIL; window.__setSail = setSail; window.__drawChart = drawChart; window.__chartPNG = () => { drawChart(); return chartC.toDataURL('image/png'); }; window.__dbg = () => ({ ocean: ocean.visible, prog: renderer.info.programs.length, calls: renderer.info.render.calls, oceanPos: ocean.position.toArray(), cam: camera.position.toArray(), far: camera.far, sky: oceanU.uHor.value.toArray() }); window.__lookYP = (y, p) => { look.yaw = y; look.pitch = p; }; window.__sailLines = () => sailLines();
+window.__SV = SV; window.__tourVis = () => ({ panel: tourM.visible, arrow: arrowM.visible }); window.__missing = () => TOURS.flatMap(t => (t.steps || []).filter(s => s.t && !tourTarget(s.t)).map(s => t.id + ':' + String(s.t))); window.__tour = { start: id => startTour(id), next: () => tourNext(), stop: () => endTour(), state: () => ({ on: TOUR.on, i: TOUR.i, n: TOUR.steps.length, text: TOUR.text, target: TOUR.target && TOUR.target.name, alt: TOUR.target ? altOf(TOUR.target).toFixed(1) : null, spoken: TOUR.spoken, label: target && target.name }), png: () => tourC.toDataURL('image/png') }; window.__metScreen = () => { const A = metGeo.attributes.aA, B = metGeo.attributes.aB, M = metGeo.attributes.aM, out = []; const t = metU.uT.value; for (let i = 0; i < MET_N; i++) { const k = i * 4; if (!M.getY(k)) continue; const f = Math.min(1, Math.max(0, (t - M.getX(k)) / M.getY(k))); const v = new THREE.Vector3(A.getX(k) + (B.getX(k) - A.getX(k)) * f, A.getY(k) + (B.getY(k) - A.getY(k)) * f, A.getZ(k) + (B.getZ(k) - A.getZ(k)) * f).normalize().multiplyScalar(470); sky.localToWorld(v); v.project(camera); out.push([((v.x + 1) / 2 * innerWidth).toFixed(0), ((1 - v.y) / 2 * innerHeight).toFixed(0), v.z.toFixed(3), f.toFixed(2)]); } return JSON.stringify(out); }; window.__metDbg = () => { const M = metGeo.attributes.aM.array, out = []; for (let i = 0; i < MET_N; i++) out.push(M[i * 16].toFixed(1) + '/' + M[i * 16 + 1].toFixed(2) + '/' + M[i * 16 + 2].toFixed(2)); return out.join(' ') + ' uT ' + metU.uT.value.toFixed(1) + ' vis ' + meteors.visible; }; window.__jump = ms => jumpTo(ms); window.__spawnMeteors = n => { const sh = SHOWERS.find(x => x.code === 'GEM'); sh.rad = radecVec(sh.ra, sh.dec); const t = performance.now() / 1000; for (let i = 0; i < n; i++) spawnMeteor(sh.rad, sh.v, 1.6, t - Math.random() * 0.3); const M = metGeo.attributes.aM; for (let i = 0; i < M.count; i++) M.setY(i, M.getY(i) * 20); M.needsUpdate = true; return n; }; window.__aimSat = id => { const s = EV.sats.find(x => x.id === id); const v = window.__toWorldDir(s.target.v); window.__lookYP(Math.atan2(-v[0], -v[2]), Math.asin(v[1])); return [s.lit, s.mag.toFixed(1), (Math.asin(v[1]) * 57.3).toFixed(1)]; }; window.__passLines = () => (EV.passes || []).slice(0, 6).map(passLine).join('\n'); window.__showers = () => { showerState(simMs()); return SHOWERS.filter(s => s.zhrNow > 0).map(s => s.name + ' zhr ' + s.zhrNow.toFixed(1) + ' hr ' + s.hrNow.toFixed(1)).join('; ') + ' | lam ' + solarLon(simMs()).toFixed(2) + ' | next ' + nextPeaks(simMs(), 3).map(p => p.sh.name + ' ' + fmtDay(p.ms)).join(', '); }; window.__goFirstPass = () => { const p = (EV.passes || [])[0]; if (!p) return null; goPass(p); return passLine(p); }; window.__setMoon = v => { SKY.moon = v; applySky(); }; window.__endXR = () => { const x = renderer.xr.getSession(); return x ? x.end() : null; }; window.__layerAA = () => { const L = renderer.xr.getSession() && renderer.xr.getSession().renderState.baseLayer; return L ? L.antialias : null; }; window.__uViewH = () => starU.uViewH.value; window.__flashPNG = () => flashC.toDataURL('image/png'); window.__eyeY = () => renderer.xr.getCamera().position.y; window.__menuTab = t => { MENU.tab = t; }; window.__galTex = (k, x0, y0, w) => { const D = TR.gal.discs[k], px = new Uint8Array(w * w * 4); renderer.readRenderTargetPixels(D.rt, x0, y0, w, w, px); const c = document.createElement('canvas'); c.width = c.height = w; const id = c.getContext('2d').createImageData(w, w); for (let i = 0; i < w * w; i++) { for (let j = 0; j < 3; j++) id.data[i * 4 + j] = px[i * 4 + j]; id.data[i * 4 + 3] = 255; } c.getContext('2d').putImageData(id, 0, 0); return c.toDataURL('image/png'); }; window.__GALF = { ex: GAL_EX, ey: GAL_EY, n: GAL_NORTH }; window.__hudPNG = () => hudC.toDataURL('image/png'); window.__toWorldDir = v => toWorld(v); window.__setFov = f => setFov(f); window.__GAL_ABOVE = GAL_ABOVE; window.__flash = (t) => flash(t); window.__menu = { open: o => openMenu(o), draw: () => { drawMenu(true); return menuC.toDataURL('image/png'); }, rects: () => MENU.rects.length, isOpen: () => MENU.open, labels: () => MENU.rects.map((r, i) => i), btnWorld: i => { const r = MENU.rects[i]; if (!r) return null; const v = new THREE.Vector3(((r.x + r.w / 2) / 1024 - 0.5) * MENU_W, (0.5 - (r.y + r.h / 2) / 980) * MENU_H, 0); menuM.localToWorld(v); return v.toArray(); } }; window.__state = () => ({ tr: TR.on, atHome: !!TR.atHome, auto: TR.auto && TR.auto.name, menu: MENU.open, hud: hud.visible, flash: flashM.visible, tel: tel.on, offset: S.offset, lines: S.lines, sound: S.sound, yaw: S.yaw, skyMoon: SKY.moon, anim: ANIM.active, playing: ANIM.playing }); window.__bench = n => { const gl = renderer.getContext(), px = new Uint8Array(4); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t0) / n; }; window.__altaz = (ra, dec) => { const w = toWorld(radecVec(ra, dec)); return [Math.asin(w[1]) / D2R, Math.atan2(w[0], -w[2]) / D2R]; }; window.__sky = () => ({ SKY: { ...SKY }, faint: { ...faintNow }, K: SKY_K, gain: S.gain, adapt: adaptF }); window.__SAIL = SAIL; window.__setSail = setSail; window.__drawChart = drawChart; window.__chartPNG = () => { drawChart(); return chartC.toDataURL('image/png'); }; window.__dbg = () => ({ ocean: ocean.visible, prog: renderer.info.programs.length, calls: renderer.info.render.calls, oceanPos: ocean.position.toArray(), cam: camera.position.toArray(), far: camera.far, sky: oceanU.uHor.value.toArray() }); window.__lookYP = (y, p) => { look.yaw = y; look.pitch = p; }; window.__sailLines = () => sailLines();
 $('tWarp').onclick = () => { TR.warp = !TR.warp; $('tWarp').setAttribute('aria-pressed', TR.warp); };
 window.__camFwd = () => { const v = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); return [v.x, v.y, v.z]; }; window.__lines = () => travelLines(); window.S = S;
 window.__TR = TR; window.__flyTo = name => { const t = TR.targets.find(t => t.name.split('  ')[0] === name); if (t) { target = t; flyTo(t); } return !!t; };
@@ -4118,7 +4371,7 @@ function pollXR(dt, frame) {
       const bb = !!gp.buttons[5]?.pressed && !swallow.has('right5');
       if (bb && !bDown) { bDown = now; bFired = false; }
       if (bb && !bFired && now - bDown > 800) { bFired = true; setSail(!SAIL.on); }
-      if (!bb && bDown) { if (!bFired) { if (SAIL.on) cycleSailRate(); else if (!TR.on) { if (ANIM.active) animPlay(!ANIM.playing); else cycleSpeed(); } else $('tBig').click(); } bDown = 0; }
+      if (!bb && bDown) { if (!bFired) { if (TOUR.on) endTour(); else if (SAIL.on) cycleSailRate(); else if (!TR.on) { if (ANIM.active) animPlay(!ANIM.playing); else cycleSpeed(); } else $('tBig').click(); } bDown = 0; }
       prevBtn['right5'] = bb;
     } else {
       // left stick: turn the view smoothly in any direction (or aim the telescope); click = level it again, hold = night eyes
@@ -4169,7 +4422,7 @@ function pollXR(dt, frame) {
       if (edge(1)) setToggle('lines', !S.lines);
       continue;
     }
-    if (edge(0)) { if (hand === 'left') setToggle('sound', !S.sound); else setToggle('lines', !S.lines); }
+    if (edge(0)) { if (hand === 'left') setToggle('sound', !S.sound); else if (TOUR.on) tourNext(); else setToggle('lines', !S.lines); }
     if (edge(1)) setToggle('ground', !S.ground);
     if (hand !== 'left' && edge(3)) nowTime();
     if (hand === 'left' && edge(4)) toggleTelescope();
@@ -4197,6 +4450,7 @@ function pickTarget(xr) {
   const thr = Math.max(0.8, Math.min(3, (xr ? 90 : camera.fov) * 0.03)) * D2R;
   const ang = t => Math.acos(Math.min(1, t.v[0] * f[0] + t.v[1] * f[1] + t.v[2] * f[2]));
   const list = TR.on ? TR.targets : targets;
+  if (TOUR.on && TOUR.target && !TR.on && ang(TOUR.target) < 10 * D2R) return TOUR.target;
   const up = t => TR.on ? t.m < 7.5 || t.d < 0.05 : (!t.dso || S.dso) && (!t.sat || (S.sat && t.sat.lit)) && (!t.shower || (S.meteors && t.shower.zhrNow > 1)) && (!S.ground || toWorld(t.v)[1] > -0.005);   // travel: only stars you can actually see
   if (target && list.includes(target) && up(target) && ang(target) < thr * 1.6) return target;
   let best = null, bd = thr, soon = null, sd = 0.21;
@@ -4261,6 +4515,7 @@ function frameBody(time, frame) {
   const ms = TR.on ? TR.depMs : SAIL.on ? SAIL.ms : simMs();   // time stands still while you travel; at sea it runs on the ship's clock
   if (!TR.on) updateBodies(ms);
   if (Astro) { try { updateSats(ms); } catch (e) { loopError(e); } updateMeteors(dt, ms); }
+  tourUpdate();
   if (!TR.on) {                                  // the time-lapse hides bodies that would only jump about
     moon.visible = !!Astro && !animHid.Moon; sun.visible = corona.visible = !!Astro && !animHid.Sun;
     const pm = pGeo.attributes.aMag; let ch = false;
