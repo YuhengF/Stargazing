@@ -29,6 +29,7 @@ All the screenshots below come from the desktop view of the page. In the headset
 1. [Getting started](#getting-started)
 2. [The night sky](#the-night-sky)
 3. [Telescope and zoom](#telescope-and-zoom)
+   - [Deep-sky objects](#deep-sky-objects)
 4. [The Moon and eclipses](#the-moon-and-eclipses)
 5. [Interstellar travel](#interstellar-travel)
 6. [The solar system](#the-solar-system)
@@ -85,6 +86,16 @@ The bottom bar controls lines, ground, air glow, night eyes, sound, time (−1 h
 Zoom into any part of the sky. On a computer, scroll. In VR, press **X** to bring up a telescope on whatever you're looking at; the left stick aims it and the right stick zooms. As you zoom in, fainter stars appear that are too dim to see at normal size.
 
 ![The Pleiades through the telescope, with Alcyone labelled](docs/images/telescope.jpg)
+
+### Deep-sky objects
+
+All 110 Messier objects and about 800 of the brighter NGC and IC objects are on the sky: galaxies, star clusters, nebulae, planetary nebulae and supernova remnants, plus the two Magellanic Clouds. Look at one and its label gives its name in English and Chinese, its type, magnitude and, for Messier objects, its distance.
+
+- **What you can see by eye.** Each object glows only as much as the eye could see it: its surface brightness is compared with the sky behind it, and smaller objects need more contrast before they show. Under a dark sky the Andromeda Galaxy, the Orion Nebula, the Magellanic Clouds and a few bright clusters appear as faint smudges; moonlight, twilight or light pollution wash them out. In the telescope they look bigger, so many more come into view.
+- **Photos when zoomed.** Zoom in (the telescope in VR, scrolling on a computer) and a survey photo of each object in view fades in, lined up with the stars: Pan-STARRS colour images for small objects in the northern three-quarters of the sky, the Digitized Sky Survey's colour images otherwise. They load from the CDS hips2fits service as you look, a second or two each, so they need an internet connection.
+- **Switches:** **Deep sky** on the page (key **O**), and in VR hold **A** → **Sky** → **Deep sky** and **Photos in the telescope**.
+
+The catalogue is [OpenNGC](https://github.com/mattiaverga/OpenNGC) by Mattia Verga (CC BY-SA 4.0); Messier distances are from Fred Espenak's [Messier catalog](https://astropixels.com/messier/messiercat.html); [scripts/pack_dso.py](scripts/pack_dso.py) builds `dso.json` from them.
 
 ---
 
@@ -455,6 +466,8 @@ The data files are base64 text rather than binary, so any static host can serve 
 | Bright stars and constellations | Hipparcos / Tycho via [d3-celestial](https://github.com/ofrohn/d3-celestial) | BSD 3-Clause |
 | Faint stars and 3D star map | [AT-HYG v3.2](https://github.com/astronexus/athyg-database) (David Nash), distances from Gaia DR3 | CC BY-SA 4.0 |
 | PC detail stars | [Gaia DR3](https://www.cosmos.esa.int/web/gaia/dr3), ESA mission Gaia, processed by the Gaia Data Processing and Analysis Consortium (DPAC); taken from the [gaia-dr3-chunked](https://github.com/ngwnos/gaia-dr3-chunked) repack | CC BY-SA 3.0 IGO |
+| Deep-sky objects | [OpenNGC](https://github.com/mattiaverga/OpenNGC) (Mattia Verga); Messier distances from [astropixels.com](https://astropixels.com/messier/messiercat.html) (Fred Espenak) | CC BY-SA 4.0 |
+| Deep-sky photos | Digitized Sky Survey colour (STScI/AURA, Palomar Observatory, UK Schmidt) and Pan-STARRS DR1, cut out by the [CDS hips2fits](https://alasky.cds.unistra.fr/hips-image-services/hips2fits) service, Strasbourg | free for non-commercial use with credit |
 | Positions of Sun, Moon and planets; eclipses | [Astronomy Engine](https://github.com/cosinekitty/astronomy) (Don Cross) | MIT |
 | 3D rendering | [three.js](https://threejs.org) | MIT |
 | Moon maps | [NASA SVS CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) (LRO LROC colour, LOLA elevation) | NASA, public domain |
