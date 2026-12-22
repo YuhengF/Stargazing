@@ -74,6 +74,7 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
 .pop summary{display:flex;align-items:center;list-style:none}
 .pop summary::-webkit-details-marker{display:none}
 .pop[open] summary{border-color:rgba(255,196,107,.6)}
+.evl{display:grid;gap:6px}.evl button{text-align:left;font-size:13px;padding:8px 10px}.evn{margin:0;font-size:12px;color:var(--dim)}
 .pop form{position:absolute;bottom:56px;right:0;width:min(340px,calc(100vw - 32px));max-height:calc(100vh - var(--barH,76px) - 84px);overflow-y:auto;overscroll-behavior:contain;display:grid;gap:10px;padding:16px;border-radius:16px;background:#0a0f1f;border:1px solid var(--edge);box-shadow:0 12px 40px rgba(0,0,0,.6)}
 .pop label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 .pop input{min-height:44px;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--edge);background:rgba(255,255,255,.05)}
@@ -168,6 +169,14 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
       <p id="placeMsg">West longitudes are negative.</p>
     </form>
   </details>
+  <details id="evBox" class="pop">
+    <summary>Events</summary>
+    <form id="evForm" onsubmit="return false">
+      <b>Bright satellite passes</b><div id="evSat" class="evl">Loading…</div>
+      <b>Meteor showers</b><div id="evMet" class="evl"></div>
+      <p class="evn">Passes: ISS, Tiangong and Hubble above 10°, lit by the Sun in a dark sky, over the next 7 days. Choosing one sets the clock a minute before it appears.</p>
+    </form>
+  </details>
   <details id="vrBox" class="pop">
     <summary>VR settings</summary>
     <form id="vrForm">
@@ -237,7 +246,7 @@ h1{margin:0;font-size:clamp(32px,5vw,44px);line-height:1.05;font-weight:600;lett
   <p id="sHint">Steer with A/D. Columbus ordered due west; keep Polaris on your right hand at the same height and you hold your latitude. Q measures the star in the middle of your view.</p>
 </div>
 <div id="chartBox"><canvas id="chartCv" width="1024" height="640"></canvas></div>
-<p id="credit">Drag to look · scroll to zoom<br>Stars: Hipparcos/Tycho via d3-celestial · planets: Astronomy Engine · Moon: NASA SVS CGI Moon Kit (LRO) · faint &amp; 3D stars: AT-HYG v3.2, Gaia DR3 distances (CC BY-SA 4.0) · PC detail: ESA Gaia DR3, processed by DPAC (CC BY-SA 3.0 IGO) · planet and Earth cloud/night maps: Solar System Scope (CC BY 4.0) · coasts: Natural Earth · 1492 compass variation after Goldsmith &amp; Richardson (1992) · sky brightness &amp; faintest visible stars: Schaefer (1990, 1998), Krisciunas &amp; Schaefer (1991) · deep-sky objects: OpenNGC by Mattia Verga (CC BY-SA 4.0), Messier distances from astropixels.com, photos: DSS2 colour (STScI/AURA, Palomar, UK Schmidt) and Pan-STARRS DR1 via the CDS hips2fits service · <span id="sndCredit">sounds are synthesized</span></p>
+<p id="credit">Drag to look · scroll to zoom<br>Stars: Hipparcos/Tycho via d3-celestial · planets: Astronomy Engine · Moon: NASA SVS CGI Moon Kit (LRO) · faint &amp; 3D stars: AT-HYG v3.2, Gaia DR3 distances (CC BY-SA 4.0) · PC detail: ESA Gaia DR3, processed by DPAC (CC BY-SA 3.0 IGO) · planet and Earth cloud/night maps: Solar System Scope (CC BY 4.0) · coasts: Natural Earth · 1492 compass variation after Goldsmith &amp; Richardson (1992) · sky brightness &amp; faintest visible stars: Schaefer (1990, 1998), Krisciunas &amp; Schaefer (1991) · satellite orbits: CelesTrak, positions by satellite.js (SGP4) · meteor showers: IMO meteor shower calendar · deep-sky objects: OpenNGC by Mattia Verga (CC BY-SA 4.0), Messier distances from astropixels.com, photos: DSS2 colour (STScI/AURA, Palomar, UK Schmidt) and Pan-STARRS DR1 via the CDS hips2fits service · <span id="sndCredit">sounds are synthesized</span></p>
 
 <script>// Star data from d3-celestial (c) 2015 Olaf Frohn, BSD-3-Clause; based on the Hipparcos/Tycho catalogs.
 // STARS: base64, 6 bytes/star: uint16 RA (0..65536 = 0..360 deg), uint16 Dec ((d+90)/180*65535), uint8 (mag+2)*25, uint8 (B-V+0.5)*100
@@ -335,7 +344,7 @@ const Astro = window.Astronomy || null;
 
 // ---------- state ----------
 const S = { lat: 37.872, lon: -122.273, place: 'Berkeley', offset: 0, speed: 1, gain: 1, yaw: 180,
-  lines: false, ground: true, air: true, adapt: true, sound: false, dso: true, dsoPhoto: true };
+  lines: false, ground: true, air: true, adapt: true, sound: false, dso: true, dsoPhoto: true, sat: true, meteors: true };
 const SAIL = { on: false };                     // sailing state (filled in by the sailing section)
 let faintNow = { m0: 6.5, m: 6.5, cause: 'a dark sky', sqm: 21.7 }, lastGain = NaN, gainShowT = 0;
 let adaptT = 300, adaptF = 1;                  // seconds your eyes have been in the dark (desktop starts part-adapted)
@@ -934,6 +943,253 @@ function dsoPhotos(aim, fovDeg, ppd) {             // aim: J2000 unit vector of 
   }
 }
 
+
+// ---------- live sky events: satellites (CelesTrak orbits through SGP4), meteor showers, comets ----------
+const EV = { sats: [], tle: 'idle', lib: null, rot: null, sun: [1, 0, 0], frameMs: NaN, frameKey: '', passes: null, passKey: '', passBusy: false,
+  subT: 0, meteorT: 0 };
+const SAT_INFO = { 25544: ['ISS', '国际空间站', -1.8], 48274: ['Tiangong', '天宫空间站', -0.8], 20580: ['Hubble Space Telescope', '哈勃空间望远镜', 2.2] };
+const PASS_SATS = [25544, 48274, 20580];
+const satGeo = new THREE.BufferGeometry();
+const satPts = new THREE.Points(satGeo, starMat); satPts.frustumCulled = false; satPts.visible = false; sky.add(satPts);
+const fmtDay = ms => new Date(ms + placeOff(ms)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+const fmtClock = ms => new Date(ms + placeOff(ms)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+const compass = azDeg => COMPASS[Math.round(((azDeg % 360) + 360) % 360 / 22.5) % 16];
+async function loadSats() {
+  if (EV.tle !== 'idle') return;
+  EV.tle = 'loading';
+  try { EV.lib = await import('https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.es.js'); }
+  catch (e) { EV.tle = 'failed'; return; }
+  let a = '', b = '';
+  try { const c = JSON.parse(localStorage.getItem('vrsky-tle2') || 'null'); if (c && Date.now() - c.t < 12 * 3600e3 && c.b.length > 200) { a = c.a; b = c.b; } } catch (e) {}
+  if (!b) {                                       // CelesTrak asks for gentle use: at most one download every 12 hours per browser
+    const get = g => fetch(`https://celestrak.org/NORAD/elements/gp.php?GROUP=${g}&FORMAT=tle`).then(r => r.ok ? r.text() : '').catch(() => '');
+    [a, b] = await Promise.all([get('stations'), get('visual')]);
+    if (b.length > 200) try { localStorage.setItem('vrsky-tle2', JSON.stringify({ t: Date.now(), a, b })); } catch (e) {}
+  }
+  const seen = new Set();
+  const parse = (txt, onlyKnown) => {             // of the stations group, only the stations themselves (not the ships docked to them)
+    const L = txt.split(/\r?\n/).map(l => l.trimEnd());
+    for (let i = 0; i + 2 < L.length + 0; i++) {
+      if (!L[i + 1] || !L[i + 2] || !L[i + 1].startsWith('1 ') || !L[i + 2].startsWith('2 ')) continue;
+      const id = +L[i + 1].slice(2, 7), name = L[i].trim(); i += 2;
+      if (seen.has(id) || (onlyKnown && !SAT_INFO[id])) continue;
+      let rec; try { rec = EV.lib.twoline2satrec(L[i - 1], L[i]); } catch (e) { continue; }
+      if (!rec || rec.error) continue;
+      seen.add(id);
+      const info = SAT_INFO[id], nm = info ? info[0] : name.replace(/\s+/g, ' ');
+      const sat = { id, name: nm, zh: info ? info[1] : '', std: info ? info[2] : 3.8, rec, lit: false, mag: 30, range: 0 };
+      sat.target = { v: [0, 0, 1], sat, name: nm + (sat.zh ? '  ' + sat.zh : ''), sub: '' };
+      EV.sats.push(sat); targets.push(sat.target);
+    }
+  };
+  parse(a, true); parse(b, false);
+  const n = EV.sats.length;
+  satGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  satGeo.setAttribute('aMag', new THREE.BufferAttribute(new Float32Array(n).fill(30), 1).setUsage(THREE.DynamicDrawUsage));
+  satGeo.setAttribute('aSeed', new THREE.BufferAttribute(Float32Array.from({ length: n }, () => Math.random()), 1));
+  satGeo.setAttribute('aTw', new THREE.BufferAttribute(new Float32Array(n), 1));
+  satGeo.setAttribute('aCol', new THREE.BufferAttribute(Float32Array.from({ length: n * 3 }, (_, k) => [0.95, 0.95, 1][k % 3]), 3));
+  EV.tle = n ? 'ready' : 'failed';
+  window.__EV = EV;
+}
+function satFrame(ms) {                           // TEME ≈ true equator of date → J2000, and the Sun's direction in TEME, every 10 s of sim time
+  const key = S.lat + ',' + S.lon;
+  if (Math.abs(ms - EV.frameMs) < 10000 && key === EV.frameKey) return;
+  EV.frameMs = ms; EV.frameKey = key;
+  const t = Astro.MakeTime(new Date(ms));
+  EV.rot = Astro.Rotation_EQD_EQJ(t);
+  const sd = Astro.RotateVector(Astro.Rotation_EQJ_EQD(t), Astro.GeoVector(Astro.Body.Sun, t, true)), n = Math.hypot(sd.x, sd.y, sd.z);
+  EV.sun = [sd.x / n, sd.y / n, sd.z / n];
+}
+function satLook(s, d, gmst, obsEci) {            // topocentric direction (TEME), range, sunlit, magnitude
+  const pv = EV.lib.propagate(s.rec, d); if (!pv || !pv.position) return null;
+  const p = pv.position, rx = p.x - obsEci.x, ry = p.y - obsEci.y, rz = p.z - obsEci.z, range = Math.hypot(rx, ry, rz), sn = EV.sun;
+  const dp = p.x * sn[0] + p.y * sn[1] + p.z * sn[2], perp2 = p.x * p.x + p.y * p.y + p.z * p.z - dp * dp;
+  const lit = dp > 0 || perp2 > 6391 * 6391;      // outside Earth's shadow (a cylinder, with ~20 km of atmosphere)
+  const cph = Math.max(-1, Math.min(1, -(rx * sn[0] + ry * sn[1] + rz * sn[2]) / range)), ph = Math.acos(cph);
+  const F = Math.max(1e-3, Math.sin(ph) + (Math.PI - ph) * cph);   // diffuse sphere, standard magnitude defined at phase 90°, 1000 km
+  return { x: rx / range, y: ry / range, z: rz / range, range, lit, mag: s.std + 5 * Math.log10(range / 1000) - 2.5 * Math.log10(F), p };
+}
+function updateSats(ms) {
+  satPts.visible = !!S.sat && !TR.on && EV.tle === 'ready';
+  if (!satPts.visible) return;
+  satFrame(ms);
+  const lib = EV.lib, d = new Date(ms), gmst = lib.gstime(d);
+  const obsEci = lib.ecfToEci(lib.geodeticToEcf({ latitude: S.lat * D2R, longitude: S.lon * D2R, height: 0.05 }), gmst);
+  const pos = satGeo.attributes.position, mag = satGeo.attributes.aMag, r = EV.rot.rot, now = performance.now(), subs = now - EV.subT > 2000;
+  if (subs) EV.subT = now;
+  EV.sats.forEach((s, i) => {
+    const o = satLook(s, d, gmst, obsEci);
+    if (!o) { mag.setX(i, 30); s.lit = false; return; }
+    const v = [r[0][0] * o.x + r[1][0] * o.y + r[2][0] * o.z, r[0][1] * o.x + r[1][1] * o.y + r[2][1] * o.z, r[0][2] * o.x + r[1][2] * o.y + r[2][2] * o.z];
+    s.lit = o.lit; s.mag = o.mag; s.range = o.range;
+    pos.setXYZ(i, v[0] * R_STAR * 0.99, v[1] * R_STAR * 0.99, v[2] * R_STAR * 0.99);
+    mag.setX(i, o.lit ? o.mag : 30);
+    s.target.v = v;
+    if (subs) s.target.sub = o.lit ? `satellite 人造卫星 · mag ${(Math.round(o.mag * 2) / 2).toFixed(1)} · ${Math.round(o.range / 10) * 10} km away` : 'in Earth’s shadow';
+  });
+  pos.needsUpdate = mag.needsUpdate = true;
+}
+// visible passes of the stations and Hubble over the next days: above 10°, sunlit, in a sky darker than civil twilight
+async function predictPasses(startMs, days) {
+  const lib = EV.lib, gd = { latitude: S.lat * D2R, longitude: S.lon * D2R, height: 0.05 }, obs = new Astro.Observer(S.lat, S.lon, 0), out = [];
+  const sunC = new Map(), sunAt = ms => {
+    const k = Math.floor(ms / 600e3); let v = sunC.get(k);
+    if (!v) { const t = Astro.MakeTime(new Date(k * 600e3)), sd = Astro.RotateVector(Astro.Rotation_EQJ_EQD(t), Astro.GeoVector(Astro.Body.Sun, t, true)), n = Math.hypot(sd.x, sd.y, sd.z);
+      const eq = Astro.Equator(Astro.Body.Sun, t, obs, true, true), alt = Astro.Horizon(t, obs, eq.ra, eq.dec, 'normal').altitude;
+      v = { d: [sd.x / n, sd.y / n, sd.z / n], alt }; sunC.set(k, v); }
+    return v;
+  };
+  for (const id of PASS_SATS) {
+    const s = EV.sats.find(x => x.id === id); if (!s) continue;
+    let cur = null;
+    for (let ms = startMs; ms < startMs + days * 864e5; ms += 30e3) {
+      const d = new Date(ms), gmst = lib.gstime(d), pv = lib.propagate(s.rec, d); if (!pv || !pv.position) break;
+      const la = lib.ecfToLookAngles(gd, lib.eciToEcf(pv.position, gmst)), el = la.elevation / D2R;
+      if (el > 10) {
+        const sun = sunAt(ms), p = pv.position, dp = p.x * sun.d[0] + p.y * sun.d[1] + p.z * sun.d[2], lit = dp > 0 || p.x * p.x + p.y * p.y + p.z * p.z - dp * dp > 6391 * 6391;
+        if (!cur) cur = { s, vis: 0, start: 0, end: 0, maxEl: 0, mag: 99, az0: 0, az1: 0, peak: 0 };
+        if (lit && sun.alt < -6) {
+          EV.sun = sun.d;
+          const obsEci = lib.ecfToEci(lib.geodeticToEcf(gd), gmst), o = satLook(s, d, gmst, obsEci);
+          if (!cur.vis) { cur.start = ms; cur.az0 = la.azimuth / D2R; }
+          cur.vis++; cur.end = ms; cur.az1 = la.azimuth / D2R;
+          if (el > cur.maxEl) { cur.maxEl = el; cur.peak = ms; }
+          if (o) cur.mag = Math.min(cur.mag, o.mag);
+        }
+      } else if (cur) { if (cur.vis) out.push(cur); cur = null; }
+    }
+    await new Promise(r => setTimeout(r, 0));     // let a frame through between satellites
+  }
+  EV.frameMs = NaN;
+  return out.sort((a, b) => a.start - b.start);
+}
+function refreshPasses() {
+  if (EV.tle !== 'ready' || EV.passBusy) return;
+  const ms = simMs(), key = S.lat.toFixed(2) + ',' + S.lon.toFixed(2) + ',' + Math.floor(ms / 18e5);
+  if (key === EV.passKey) return;
+  EV.passBusy = true;
+  predictPasses(ms - 10 * 60e3, 7).then(p => { EV.passes = p; EV.passKey = key; EV.passBusy = false; MENU.key = ''; fillEvents(); })
+    .catch(() => { EV.passBusy = false; });
+}
+function passLine(p) {
+  return `${p.s.name === 'Hubble Space Telescope' ? 'Hubble' : p.s.name} · ${fmtDay(p.start)} ${fmtClock(p.start)} · up to ${Math.round(p.maxEl)}° · mag ${p.mag.toFixed(1)} · ${compass(p.az0)} → ${compass(p.az1)}`;
+}
+function jumpTo(ms, note) {
+  if (ANIM.active) { ANIM.active = false; ANIM.playing = false; animUI(true); }
+  if (TR.on) setTravel(false);
+  S.speed = 1; try { $('speed').value = '1'; } catch (e) {}
+  S.offset = ms - Date.now(); lastBodyMs = NaN;
+  if (note) flash(note, 6);
+}
+function goPass(p) {
+  jumpTo(p.start - 60e3, `${p.s.name} appears in the ${compass(p.az0)} at ${fmtClock(p.start)}, climbs to ${Math.round(p.maxEl)}°, and fades in the ${compass(p.az1)}. Time runs normally: wait a minute.`);
+}
+
+// meteor showers: radiants and peaks from the IMO meteor shower calendar (solar longitudes, J2000), rates follow
+// ZHR · sin(radiant altitude) · r^(limiting magnitude − 6.5), with sporadic meteors on top
+// [code, name, chinese, peak λ, RA°, Dec°, ZHR, km/s, population index r, active λ from, to, steepness per degree of λ, RA drift, Dec drift per degree]
+const SHOWERS = [
+  ['QUA', 'Quadrantids', '象限仪座流星雨', 283.15, 230, 49, 110, 41, 2.1, 276, 291, 2.5, 0, 0],
+  ['LYR', 'Lyrids', '天琴座流星雨', 32.32, 271, 34, 18, 49, 2.1, 24, 40, 0.35, 0.9, 0],
+  ['ETA', 'Eta Aquariids', '宝瓶座η流星雨', 45.5, 338, -1, 50, 66, 2.4, 29, 68, 0.08, 0.9, 0.4],
+  ['CAP', 'Alpha Capricornids', '摩羯座α流星雨', 127, 307, -10, 5, 23, 2.5, 97, 147, 0.05, 0.9, 0.3],
+  ['SDA', 'Southern Delta Aquariids', '宝瓶座δ南支流星雨', 127, 340, -16, 25, 41, 2.5, 110, 151, 0.09, 0.8, 0.2],
+  ['PER', 'Perseids', '英仙座流星雨', 140.0, 48, 58, 100, 59, 2.2, 115, 152, 0.2, 1.35, 0.12],
+  ['DRA', 'Draconids', '天龙座流星雨', 195.4, 262, 54, 10, 20, 2.6, 193, 198, 1.0, 0, 0],
+  ['STA', 'Southern Taurids', '金牛座南支流星雨', 197, 32, 9, 5, 27, 2.3, 172, 238, 0.03, 0.8, 0.3],
+  ['ORI', 'Orionids', '猎户座流星雨', 208, 95, 16, 20, 66, 2.5, 189, 225, 0.12, 0.7, 0.1],
+  ['NTA', 'Northern Taurids', '金牛座北支流星雨', 230, 58, 22, 5, 29, 2.3, 207, 251, 0.03, 0.8, 0.2],
+  ['LEO', 'Leonids', '狮子座流星雨', 235.27, 152, 22, 15, 71, 2.5, 224, 248, 0.2, 0.7, -0.4],
+  ['GEM', 'Geminids', '双子座流星雨', 262.2, 112, 33, 150, 35, 2.6, 252, 268, 0.4, 1.0, -0.1],
+  ['URS', 'Ursids', '小熊座流星雨', 270.7, 217, 76, 10, 33, 3.0, 265, 275, 0.6, 0, 0]].map(a => ({ code: a[0], name: a[1], zh: a[2], lam: a[3], ra: a[4], dec: a[5],
+    zhr: a[6], v: a[7], r: a[8], from: a[9], to: a[10], B: a[11], dra: a[12], ddec: a[13], target: null, zhrNow: 0, hrNow: 0, rad: [0, 0, 1] }));
+const precessLam = ms => 1.397 * ((ms - 946728000000) / 3.15576e12);   // J2000 solar longitude → of date (degrees)
+let ECL_ROT = null;
+function solarLon(ms) {                           // solar longitude on the J2000 ecliptic, degrees (the IMO's convention)
+  if (!ECL_ROT) ECL_ROT = Astro.Rotation_EQJ_ECL();
+  const t = Astro.MakeTime(new Date(ms)), v = Astro.RotateVector(ECL_ROT, Astro.GeoVector(Astro.Body.Sun, t, true));
+  return ((Math.atan2(v.y, v.x) / D2R) % 360 + 360) % 360;
+}
+const lamDiff = (a, b) => ((a - b + 540) % 360) - 180;
+function showerState(ms) {                        // which showers are active, their rates and radiants now
+  const lam = solarLon(ms), lm = faintNow.m0;
+  for (const sh of SHOWERS) {
+    const inside = lamDiff(lam, sh.from) >= 0 && lamDiff(sh.to, lam) >= 0, dl = lamDiff(lam, sh.lam);
+    sh.zhrNow = inside ? sh.zhr * Math.pow(10, -sh.B * Math.abs(dl)) : 0;
+    sh.rad = radecVec(sh.ra + sh.dra * dl, sh.dec + sh.ddec * dl);
+    const alt = Math.asin(Math.max(-1, Math.min(1, toWorld(sh.rad)[1])));
+    sh.hrNow = sh.zhrNow > 0.5 && alt > 0 ? sh.zhrNow * Math.sin(alt) * Math.pow(sh.r, Math.min(0, lm - 6.5)) : 0;
+    if (sh.zhrNow > 1 && !sh.target) { sh.target = { v: sh.rad, shower: sh, name: sh.name + ' radiant  ' + sh.zh + '辐射点', sub: '' }; targets.push(sh.target); }
+    if (sh.target) { sh.target.v = sh.rad; sh.target.sub = sh.zhrNow > 1 ? `meteors fly away from here · about ${Math.max(0, Math.round(sh.hrNow))} an hour now` : 'not active now'; }
+  }
+  return lam;
+}
+function nextPeaks(ms, n) {                       // the next peaks, as times
+  const out = [];
+  for (const sh of SHOWERS) {
+    try { const t = Astro.SearchSunLongitude((sh.lam + precessLam(ms)) % 360, Astro.MakeTime(new Date(ms - 3 * 864e5)), 370); if (t) out.push({ sh, ms: t.date.getTime() }); } catch (e) {}
+  }
+  return out.filter(p => p.ms > ms - 2 * 864e5).sort((a, b) => a.ms - b.ms).slice(0, n);
+}
+function goPeak(p) {                              // the night of the peak, at 3 am local time when most radiants are high
+  let t = atClock(p.ms, 3); if (t < p.ms - 12 * 36e5) t += 864e5;
+  jumpTo(t, `${p.sh.name}: ${fmtDay(t)}, ${fmtClock(t)}, around the peak (up to ${p.sh.zhr} an hour in a perfect sky). Look anywhere: they fly away from the radiant.`);
+}
+// meteors: short streaks on the sky, a pool of 16, drawn as ribbons
+const MET_N = 16, metGeo = new THREE.BufferGeometry();
+{ const q = new Float32Array(MET_N * 4 * 2), idx = [];
+  for (let i = 0; i < MET_N; i++) { q.set([0, -1, 0, 1, 1, -1, 1, 1], i * 8); idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3); }
+  metGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MET_N * 4 * 3), 3));
+  metGeo.setAttribute('aQ', new THREE.BufferAttribute(q, 2)); metGeo.setIndex(idx);
+  for (const [k, n] of [['aA', 3], ['aB', 3], ['aM', 4]]) metGeo.setAttribute(k, new THREE.BufferAttribute(new Float32Array(MET_N * 4 * n), n).setUsage(THREE.DynamicDrawUsage)); }
+const metU = { uT: { value: 0 }, uGain: { value: 1 } };
+const metMat = new THREE.ShaderMaterial({ uniforms: metU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  vertexShader: `attribute vec2 aQ; attribute vec3 aA, aB; attribute vec4 aM; uniform float uT; varying float vI, vQ;
+  void main(){
+    float f = clamp((uT - aM.x) / aM.y, 0.0, 1.0);                     // aM: start time, duration, brightness, width
+    float head = f, tail = max(0.0, f - 0.4 - 0.3 * f);
+    vec3 a = normalize(mix(aA, aB, aQ.x > 0.5 ? head : tail)), side = normalize(cross(a, aB - aA));
+    vec3 p = (a + side * aQ.y * aM.w) * 470.0;
+    vI = (uT < aM.x || uT > aM.x + aM.y) ? 0.0 : aM.z * sin(3.14159 * f) * (aQ.x > 0.5 ? 1.0 : 0.0); vQ = aQ.y;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  }`,
+  fragmentShader: `varying float vI, vQ; void main(){ float w = 1.0 - vQ * vQ; float a = vI * w * w; gl_FragColor = vec4(vec3(1.0, 0.97, 0.88) * a, 1.0); }` });
+const meteors = new THREE.Mesh(metGeo, metMat); meteors.frustumCulled = false; meteors.visible = false; sky.add(meteors);
+let metNext = 0;
+function spawnMeteor(rad, v, r, now) {            // rad: radiant (J2000 unit vector) or null for a sporadic one
+  const up = [Math.random() * 2 - 1, Math.random() * 0.95 + 0.05, Math.random() * 2 - 1], n = Math.hypot(...up);
+  const p = toLocal(new THREE.Vector3(up[0] / n, up[1] / n, up[2] / n));     // somewhere above the horizon
+  let R = rad;
+  if (!R) { const q = [Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1], m = Math.hypot(...q); R = q.map(x => x / m); }
+  const cd = p[0] * R[0] + p[1] * R[1] + p[2] * R[2], dist = Math.acos(Math.max(-1, Math.min(1, cd)));
+  if (dist < 0.05 || dist > 2.6) return;
+  let t = p.map((x, k) => x - cd * R[k]); const tn = Math.hypot(...t) || 1; t = t.map(x => x / tn);   // away from the radiant along the great circle
+  const len = (0.06 + 0.22 * Math.random()) * Math.sin(Math.min(dist, Math.PI / 2)) + 0.02;   // radians: short near the radiant
+  const B = p.map((x, k) => x * Math.cos(len) + t[k] * Math.sin(len));
+  const speed = (0.25 + 0.6 * v / 70) * Math.sin(Math.min(dist, Math.PI / 2)) + 0.12;          // radians per second across the sky
+  const lm = faintNow.m0, mag = Math.max(-4, lm + Math.log(Math.random() + 1e-6) / Math.log(r));
+  const bright = Math.min(1.6, Math.pow(10, -0.4 * (mag - 1.5)) * Math.sqrt(S.gain));
+  if (bright < 0.04) return;
+  const i = metNext; metNext = (metNext + 1) % MET_N;
+  const A = metGeo.attributes.aA, Bb = metGeo.attributes.aB, M = metGeo.attributes.aM;
+  for (let k = 0; k < 4; k++) { A.setXYZ(i * 4 + k, p[0], p[1], p[2]); Bb.setXYZ(i * 4 + k, B[0], B[1], B[2]); M.setXYZW(i * 4 + k, now, len / speed, bright * 2.2, 0.0022 + 0.0028 * Math.min(1, bright)); }
+  A.needsUpdate = Bb.needsUpdate = M.needsUpdate = true;
+}
+function updateMeteors(dt, ms) {
+  const real = !ANIM.playing && (S.speed || 1) <= 1 && !TR.on && !SAIL.on;
+  meteors.visible = !!S.meteors && !TR.on;
+  const now = performance.now() / 1000; metU.uT.value = now;
+  if (!meteors.visible || !real || skyP.sunAlt > -10) return;
+  if (now - EV.meteorT > 5) { EV.meteorT = now; showerState(ms); }
+  const lmF = Math.pow(3.0, Math.min(0, faintNow.m0 - 6.5));
+  if (Math.random() < 9 * lmF / 3600 * dt) spawnMeteor(null, 30 + Math.random() * 40, 3.0, now);   // sporadic background
+  for (const sh of SHOWERS) if (sh.hrNow > 0 && Math.random() < sh.hrNow / 3600 * dt) spawnMeteor(sh.rad, sh.v, sh.r, now);
+}
+
+if (Astro) setTimeout(loadSats, 1500);
+
 function updateBodies(ms) {
   if (!Astro) return;
   const key = SAIL.on ? S.lat.toFixed(1) + ',' + S.lon.toFixed(1) : S.lat + ',' + S.lon;
@@ -1257,6 +1513,7 @@ function menuSections() {
         [[['Off', () => setMsaa(false), true, !VR.msaa], ['On', () => setMsaa(true), true, !!VR.msaa]],
         'Resolution on a PC comes from Link: Render resolution in the Meta Horizon Link app.']]];
   }
+  if (MENU.tab === 'events') return eventSections();
   if (MENU.tab === 'travel') return [
     ['Fly to', [
       [['Galactic centre', () => travelTo('Galactic centre'), trv], ['Above the Milky Way', () => travelTo('above'), trv]],
@@ -1282,6 +1539,33 @@ function menuSections() {
       [['Deep sky: ' + onOff(S.dso), () => setToggle('dso', !S.dso), !TR.on], ['Photos in the telescope: ' + onOff(S.dsoPhoto), () => { S.dsoPhoto = !S.dsoPhoto; flash('Deep-sky photos ' + onOff(S.dsoPhoto), 1.5); }, !TR.on]]]],
   ];
 }
+function eventSections() {                       // VR menu: satellite passes, meteor showers
+  refreshPasses();
+  const ms = simMs(), lam = Astro ? showerState(ms) : 0, act = SHOWERS.filter(sh => sh.zhrNow > 1).sort((a, b) => b.zhrNow - a.zhrNow);
+  const passes = (EV.passes || []).filter(p => p.end > ms).slice(0, 4);
+  const satRows = EV.tle === 'ready' ? (passes.length ? passes.map(p => [[passLine(p), () => goPass(p), true]]) : [EV.passBusy || !EV.passes ? 'Working out the passes…' : 'No bright passes here in the next 7 days.'])
+    : [EV.tle === 'failed' ? 'Couldn’t load satellite orbits (they come from CelesTrak over the internet).' : 'Loading satellite orbits…'];
+  const peaks = Astro ? nextPeaks(ms, 3) : [];
+  return [
+    ['Bright satellite passes from here (tap one to go there)', [...satRows, [['Satellites: ' + onOff(S.sat), () => { S.sat = !S.sat; flash('Satellites ' + onOff(S.sat), 1.5); }, true]]]],
+    ['Meteor showers', [
+      act.length ? act.map(sh => `${sh.name} active · ${Math.round(sh.zhrNow)} an hour at best, about ${Math.round(sh.hrNow)} now from here`).join('; ') : 'No major shower active tonight: a few sporadic meteors an hour.',
+      'Next peaks (choose one to go to that night):', peaks.map(p => [`${p.sh.name} ${fmtDay(p.ms)}`, () => goPeak(p), true]),
+      [['Meteors: ' + onOff(S.meteors), () => { S.meteors = !S.meteors; flash('Meteors ' + onOff(S.meteors), 1.5); }, true]]]]];
+}
+function fillEvents() {                          // desktop Events panel
+  if (!$('evBox').open) return;
+  const ms = simMs(), mk = (txt, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.onclick = fn; return b; };
+  const sat = $('evSat'); sat.innerHTML = '';
+  if (EV.tle !== 'ready') sat.textContent = EV.tle === 'failed' ? 'Couldn’t load satellite orbits from CelesTrak.' : 'Loading satellite orbits…';
+  else { refreshPasses(); const ps = (EV.passes || []).filter(p => p.end > ms).slice(0, 6);
+    if (!ps.length) sat.textContent = EV.passBusy || !EV.passes ? 'Working out the passes…' : 'No bright passes here in the next 7 days.';
+    ps.forEach(p => sat.append(mk(passLine(p), () => goPass(p)))); }
+  const met = $('evMet'); met.innerHTML = '';
+  if (Astro) { showerState(ms);
+    SHOWERS.filter(sh => sh.zhrNow > 1).forEach(sh => { const d = document.createElement('div'); d.className = 'evn'; d.textContent = `${sh.name} (${sh.zh}) active now: up to ${Math.round(sh.zhrNow)} an hour, about ${Math.round(sh.hrNow)} from here right now.`; met.append(d); });
+    nextPeaks(ms, 5).forEach(p => met.append(mk(`${p.sh.name} ${p.sh.zh} · peak ${fmtDay(p.ms)} · up to ${p.sh.zhr}/hour`, () => goPeak(p)))); }
+}
 function drawMenu(force) {
   const secs = menuSections(), x = menuC.getContext('2d');
   const key = JSON.stringify(secs.map(s => [s[0], s[1].map(r => typeof r === 'string' ? r : r.map(b => [b[0], b[2], b[3]]))])) + MENU.hover + MENU.tab;
@@ -1293,7 +1577,7 @@ function drawMenu(force) {
   x.font = `500 22px ${FONT}`; x.fillStyle = '#aab6d2'; x.fillText('point with the right controller · trigger to choose · B or A to close', 230, 48);
   MENU.rects = []; let y = 86;
   { let bx = 36;                                  // tabs
-    for (const [id, name] of [['sky', 'Sky'], ['place', 'Place & time'], ['travel', 'Travel'], ['headset', 'Headset']]) {
+    for (const [id, name] of [['sky', 'Sky'], ['events', 'Events'], ['place', 'Place & time'], ['travel', 'Travel'], ['headset', 'Headset']]) {
       x.font = `600 27px ${FONT}`; const w = x.measureText(name).width + 48, idx = MENU.rects.length, sel = MENU.tab === id;
       MENU.rects.push({ x: bx, y, w, h: 56, act: () => { MENU.tab = id; } });
       x.fillStyle = sel ? 'rgba(255,196,107,.22)' : idx === MENU.hover ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.05)'; x.beginPath(); x.roundRect(bx, y, w, 56, 28); x.fill();
@@ -1645,6 +1929,7 @@ $('tBack').onclick = () => shiftTime(-1);
 $('tFwd').onclick = () => shiftTime(1);
 $('tNow').onclick = nowTime;
 $('speed').onchange = e => { if (ANIM.active) animStop(); S.speed = +e.target.value; };
+$('evBox').addEventListener('toggle', () => { if ($('evBox').open) { if (EV.tle === 'idle') loadSats(); fillEvents(); } });
 
 for (const d of document.querySelectorAll('details.pop')) d.addEventListener('toggle', () => {
   const f = d.querySelector('form'); if (!d.open || !f) return; f.style.maxHeight = 'none';
@@ -3145,7 +3430,7 @@ $('sRate').onchange = e => { SAIL.rate = +e.target.value; };
 $('sMotion').onchange = e => { SAIL.motion = e.target.value; try { localStorage.setItem('vrsky-sail-motion', SAIL.motion); } catch (er) {} if (SAIL.motion === 'steady') resetRide(); };
 $('sNew').onclick = () => { newVoyage(); saveVoyage(); toast('A new voyage: 8 September 1492, off El Hierro, at dusk.', 5); };
 $('sLeave').onclick = () => setSail(false);
-window.__SV = SV; window.__setMoon = v => { SKY.moon = v; applySky(); }; window.__endXR = () => { const x = renderer.xr.getSession(); return x ? x.end() : null; }; window.__layerAA = () => { const L = renderer.xr.getSession() && renderer.xr.getSession().renderState.baseLayer; return L ? L.antialias : null; }; window.__uViewH = () => starU.uViewH.value; window.__flashPNG = () => flashC.toDataURL('image/png'); window.__eyeY = () => renderer.xr.getCamera().position.y; window.__menuTab = t => { MENU.tab = t; }; window.__galTex = (k, x0, y0, w) => { const D = TR.gal.discs[k], px = new Uint8Array(w * w * 4); renderer.readRenderTargetPixels(D.rt, x0, y0, w, w, px); const c = document.createElement('canvas'); c.width = c.height = w; const id = c.getContext('2d').createImageData(w, w); for (let i = 0; i < w * w; i++) { for (let j = 0; j < 3; j++) id.data[i * 4 + j] = px[i * 4 + j]; id.data[i * 4 + 3] = 255; } c.getContext('2d').putImageData(id, 0, 0); return c.toDataURL('image/png'); }; window.__GALF = { ex: GAL_EX, ey: GAL_EY, n: GAL_NORTH }; window.__hudPNG = () => hudC.toDataURL('image/png'); window.__toWorldDir = v => toWorld(v); window.__setFov = f => setFov(f); window.__GAL_ABOVE = GAL_ABOVE; window.__flash = (t) => flash(t); window.__menu = { open: o => openMenu(o), draw: () => { drawMenu(true); return menuC.toDataURL('image/png'); }, rects: () => MENU.rects.length, isOpen: () => MENU.open, labels: () => MENU.rects.map((r, i) => i), btnWorld: i => { const r = MENU.rects[i]; if (!r) return null; const v = new THREE.Vector3(((r.x + r.w / 2) / 1024 - 0.5) * MENU_W, (0.5 - (r.y + r.h / 2) / 980) * MENU_H, 0); menuM.localToWorld(v); return v.toArray(); } }; window.__state = () => ({ tr: TR.on, atHome: !!TR.atHome, auto: TR.auto && TR.auto.name, menu: MENU.open, hud: hud.visible, flash: flashM.visible, tel: tel.on, offset: S.offset, lines: S.lines, sound: S.sound, yaw: S.yaw, skyMoon: SKY.moon, anim: ANIM.active, playing: ANIM.playing }); window.__bench = n => { const gl = renderer.getContext(), px = new Uint8Array(4); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t0) / n; }; window.__altaz = (ra, dec) => { const w = toWorld(radecVec(ra, dec)); return [Math.asin(w[1]) / D2R, Math.atan2(w[0], -w[2]) / D2R]; }; window.__sky = () => ({ SKY: { ...SKY }, faint: { ...faintNow }, K: SKY_K, gain: S.gain, adapt: adaptF }); window.__SAIL = SAIL; window.__setSail = setSail; window.__drawChart = drawChart; window.__chartPNG = () => { drawChart(); return chartC.toDataURL('image/png'); }; window.__dbg = () => ({ ocean: ocean.visible, prog: renderer.info.programs.length, calls: renderer.info.render.calls, oceanPos: ocean.position.toArray(), cam: camera.position.toArray(), far: camera.far, sky: oceanU.uHor.value.toArray() }); window.__lookYP = (y, p) => { look.yaw = y; look.pitch = p; }; window.__sailLines = () => sailLines();
+window.__SV = SV; window.__metScreen = () => { const A = metGeo.attributes.aA, B = metGeo.attributes.aB, M = metGeo.attributes.aM, out = []; const t = metU.uT.value; for (let i = 0; i < MET_N; i++) { const k = i * 4; if (!M.getY(k)) continue; const f = Math.min(1, Math.max(0, (t - M.getX(k)) / M.getY(k))); const v = new THREE.Vector3(A.getX(k) + (B.getX(k) - A.getX(k)) * f, A.getY(k) + (B.getY(k) - A.getY(k)) * f, A.getZ(k) + (B.getZ(k) - A.getZ(k)) * f).normalize().multiplyScalar(470); sky.localToWorld(v); v.project(camera); out.push([((v.x + 1) / 2 * innerWidth).toFixed(0), ((1 - v.y) / 2 * innerHeight).toFixed(0), v.z.toFixed(3), f.toFixed(2)]); } return JSON.stringify(out); }; window.__metDbg = () => { const M = metGeo.attributes.aM.array, out = []; for (let i = 0; i < MET_N; i++) out.push(M[i * 16].toFixed(1) + '/' + M[i * 16 + 1].toFixed(2) + '/' + M[i * 16 + 2].toFixed(2)); return out.join(' ') + ' uT ' + metU.uT.value.toFixed(1) + ' vis ' + meteors.visible; }; window.__jump = ms => jumpTo(ms); window.__spawnMeteors = n => { const sh = SHOWERS.find(x => x.code === 'GEM'); sh.rad = radecVec(sh.ra, sh.dec); const t = performance.now() / 1000; for (let i = 0; i < n; i++) spawnMeteor(sh.rad, sh.v, 1.6, t - Math.random() * 0.3); const M = metGeo.attributes.aM; for (let i = 0; i < M.count; i++) M.setY(i, M.getY(i) * 20); M.needsUpdate = true; return n; }; window.__aimSat = id => { const s = EV.sats.find(x => x.id === id); const v = window.__toWorldDir(s.target.v); window.__lookYP(Math.atan2(-v[0], -v[2]), Math.asin(v[1])); return [s.lit, s.mag.toFixed(1), (Math.asin(v[1]) * 57.3).toFixed(1)]; }; window.__passLines = () => (EV.passes || []).slice(0, 6).map(passLine).join('\n'); window.__showers = () => { showerState(simMs()); return SHOWERS.filter(s => s.zhrNow > 0).map(s => s.name + ' zhr ' + s.zhrNow.toFixed(1) + ' hr ' + s.hrNow.toFixed(1)).join('; ') + ' | lam ' + solarLon(simMs()).toFixed(2) + ' | next ' + nextPeaks(simMs(), 3).map(p => p.sh.name + ' ' + fmtDay(p.ms)).join(', '); }; window.__goFirstPass = () => { const p = (EV.passes || [])[0]; if (!p) return null; goPass(p); return passLine(p); }; window.__setMoon = v => { SKY.moon = v; applySky(); }; window.__endXR = () => { const x = renderer.xr.getSession(); return x ? x.end() : null; }; window.__layerAA = () => { const L = renderer.xr.getSession() && renderer.xr.getSession().renderState.baseLayer; return L ? L.antialias : null; }; window.__uViewH = () => starU.uViewH.value; window.__flashPNG = () => flashC.toDataURL('image/png'); window.__eyeY = () => renderer.xr.getCamera().position.y; window.__menuTab = t => { MENU.tab = t; }; window.__galTex = (k, x0, y0, w) => { const D = TR.gal.discs[k], px = new Uint8Array(w * w * 4); renderer.readRenderTargetPixels(D.rt, x0, y0, w, w, px); const c = document.createElement('canvas'); c.width = c.height = w; const id = c.getContext('2d').createImageData(w, w); for (let i = 0; i < w * w; i++) { for (let j = 0; j < 3; j++) id.data[i * 4 + j] = px[i * 4 + j]; id.data[i * 4 + 3] = 255; } c.getContext('2d').putImageData(id, 0, 0); return c.toDataURL('image/png'); }; window.__GALF = { ex: GAL_EX, ey: GAL_EY, n: GAL_NORTH }; window.__hudPNG = () => hudC.toDataURL('image/png'); window.__toWorldDir = v => toWorld(v); window.__setFov = f => setFov(f); window.__GAL_ABOVE = GAL_ABOVE; window.__flash = (t) => flash(t); window.__menu = { open: o => openMenu(o), draw: () => { drawMenu(true); return menuC.toDataURL('image/png'); }, rects: () => MENU.rects.length, isOpen: () => MENU.open, labels: () => MENU.rects.map((r, i) => i), btnWorld: i => { const r = MENU.rects[i]; if (!r) return null; const v = new THREE.Vector3(((r.x + r.w / 2) / 1024 - 0.5) * MENU_W, (0.5 - (r.y + r.h / 2) / 980) * MENU_H, 0); menuM.localToWorld(v); return v.toArray(); } }; window.__state = () => ({ tr: TR.on, atHome: !!TR.atHome, auto: TR.auto && TR.auto.name, menu: MENU.open, hud: hud.visible, flash: flashM.visible, tel: tel.on, offset: S.offset, lines: S.lines, sound: S.sound, yaw: S.yaw, skyMoon: SKY.moon, anim: ANIM.active, playing: ANIM.playing }); window.__bench = n => { const gl = renderer.getContext(), px = new Uint8Array(4); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t0) / n; }; window.__altaz = (ra, dec) => { const w = toWorld(radecVec(ra, dec)); return [Math.asin(w[1]) / D2R, Math.atan2(w[0], -w[2]) / D2R]; }; window.__sky = () => ({ SKY: { ...SKY }, faint: { ...faintNow }, K: SKY_K, gain: S.gain, adapt: adaptF }); window.__SAIL = SAIL; window.__setSail = setSail; window.__drawChart = drawChart; window.__chartPNG = () => { drawChart(); return chartC.toDataURL('image/png'); }; window.__dbg = () => ({ ocean: ocean.visible, prog: renderer.info.programs.length, calls: renderer.info.render.calls, oceanPos: ocean.position.toArray(), cam: camera.position.toArray(), far: camera.far, sky: oceanU.uHor.value.toArray() }); window.__lookYP = (y, p) => { look.yaw = y; look.pitch = p; }; window.__sailLines = () => sailLines();
 $('tWarp').onclick = () => { TR.warp = !TR.warp; $('tWarp').setAttribute('aria-pressed', TR.warp); };
 window.__camFwd = () => { const v = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); return [v.x, v.y, v.z]; }; window.__lines = () => travelLines(); window.S = S;
 window.__TR = TR; window.__flyTo = name => { const t = TR.targets.find(t => t.name.split('  ')[0] === name); if (t) { target = t; flyTo(t); } return !!t; };
@@ -3912,7 +4197,7 @@ function pickTarget(xr) {
   const thr = Math.max(0.8, Math.min(3, (xr ? 90 : camera.fov) * 0.03)) * D2R;
   const ang = t => Math.acos(Math.min(1, t.v[0] * f[0] + t.v[1] * f[1] + t.v[2] * f[2]));
   const list = TR.on ? TR.targets : targets;
-  const up = t => TR.on ? t.m < 7.5 || t.d < 0.05 : (!t.dso || S.dso) && (!S.ground || toWorld(t.v)[1] > -0.005);   // travel: only stars you can actually see
+  const up = t => TR.on ? t.m < 7.5 || t.d < 0.05 : (!t.dso || S.dso) && (!t.sat || (S.sat && t.sat.lit)) && (!t.shower || (S.meteors && t.shower.zhrNow > 1)) && (!S.ground || toWorld(t.v)[1] > -0.005);   // travel: only stars you can actually see
   if (target && list.includes(target) && up(target) && ang(target) < thr * 1.6) return target;
   let best = null, bd = thr, soon = null, sd = 0.21;
   for (const t of list) {
@@ -3975,6 +4260,7 @@ function frameBody(time, frame) {
   if (SAIL.on) sailStep(dt, now);
   const ms = TR.on ? TR.depMs : SAIL.on ? SAIL.ms : simMs();   // time stands still while you travel; at sea it runs on the ship's clock
   if (!TR.on) updateBodies(ms);
+  if (Astro) { try { updateSats(ms); } catch (e) { loopError(e); } updateMeteors(dt, ms); }
   if (!TR.on) {                                  // the time-lapse hides bodies that would only jump about
     moon.visible = !!Astro && !animHid.Moon; sun.visible = corona.visible = !!Astro && !animHid.Sun;
     const pm = pGeo.attributes.aMag; let ch = false;

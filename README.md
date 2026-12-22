@@ -30,6 +30,7 @@ All the screenshots below come from the desktop view of the page. In the headset
 2. [The night sky](#the-night-sky)
 3. [Telescope and zoom](#telescope-and-zoom)
    - [Deep-sky objects](#deep-sky-objects)
+   - [Live sky events: satellites and meteors](#live-sky-events-satellites-and-meteors)
 4. [The Moon and eclipses](#the-moon-and-eclipses)
 5. [Interstellar travel](#interstellar-travel)
 6. [The solar system](#the-solar-system)
@@ -96,6 +97,14 @@ All 110 Messier objects and about 800 of the brighter NGC and IC objects are on 
 - **Switches:** **Deep sky** on the page (key **O**), and in VR hold **A** → **Sky** → **Deep sky** and **Photos in the telescope**.
 
 The catalogue is [OpenNGC](https://github.com/mattiaverga/OpenNGC) by Mattia Verga (CC BY-SA 4.0); Messier distances are from Fred Espenak's [Messier catalog](https://astropixels.com/messier/messiercat.html); [scripts/pack_dso.py](scripts/pack_dso.py) builds `dso.json` from them.
+
+### Live sky events: satellites and meteors
+
+Open **Events** on the page, or in VR hold **A** and choose the **Events** tab.
+
+- **Satellites.** The ISS, Tiangong, the Hubble Space Telescope and about 150 of the brightest satellites cross the sky where they really are, shining only while sunlight reaches them: watch one fade as it slides into Earth's shadow. Look at one to see its name, brightness and distance. The **Events** list gives the next visible passes of the ISS, Tiangong and Hubble over the coming week (higher than 10°, lit by the Sun, in a sky darker than civil twilight), with the time, the highest point, the brightness and the directions where it appears and disappears. Choose one and the clock jumps to a minute before it appears, running at normal speed.
+  Orbits are the current element sets from [CelesTrak](https://celestrak.org), downloaded at most every 12 hours, and positions are worked out with the SGP4 model ([satellite.js](https://github.com/shashwatak/satellite-js)). Brightness is estimated from each satellite's standard magnitude, distance and the angle of the sunlight, so it is a guide rather than a forecast.
+- **Meteor showers.** Thirteen annual showers with their radiants, peak dates, rates and speeds from the [IMO meteor shower calendar](https://www.imo.net/resources/calendar/). While one is active, meteors streak away from its radiant at the rate an observer would count: the shower's zenithal hourly rate × the sine of the radiant's altitude, reduced when moonlight, twilight or light pollution hide the fainter ones, plus a few sporadic meteors an hour. Meteors appear only when time runs at normal speed and the Sun is at least 10° below the horizon. Look at a radiant to see the current rate; choose a shower in the list to go to 3 a.m. on its peak night.
 
 ---
 
@@ -468,6 +477,8 @@ The data files are base64 text rather than binary, so any static host can serve 
 | PC detail stars | [Gaia DR3](https://www.cosmos.esa.int/web/gaia/dr3), ESA mission Gaia, processed by the Gaia Data Processing and Analysis Consortium (DPAC); taken from the [gaia-dr3-chunked](https://github.com/ngwnos/gaia-dr3-chunked) repack | CC BY-SA 3.0 IGO |
 | Deep-sky objects | [OpenNGC](https://github.com/mattiaverga/OpenNGC) (Mattia Verga); Messier distances from [astropixels.com](https://astropixels.com/messier/messiercat.html) (Fred Espenak) | CC BY-SA 4.0 |
 | Deep-sky photos | Digitized Sky Survey colour (STScI/AURA, Palomar Observatory, UK Schmidt) and Pan-STARRS DR1, cut out by the [CDS hips2fits](https://alasky.cds.unistra.fr/hips-image-services/hips2fits) service, Strasbourg | free for non-commercial use with credit |
+| Satellite orbits | [CelesTrak](https://celestrak.org) (T.S. Kelso) element sets, propagated with [satellite.js](https://github.com/shashwatak/satellite-js) | data free to use; satellite.js MIT |
+| Meteor showers | [International Meteor Organization](https://www.imo.net/resources/calendar/) meteor shower calendar | facts |
 | Positions of Sun, Moon and planets; eclipses | [Astronomy Engine](https://github.com/cosinekitty/astronomy) (Don Cross) | MIT |
 | 3D rendering | [three.js](https://threejs.org) | MIT |
 | Moon maps | [NASA SVS CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) (LRO LROC colour, LOLA elevation) | NASA, public domain |
