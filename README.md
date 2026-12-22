@@ -327,6 +327,8 @@ The same page can run on a Windows PC with the Quest connected by Link. The PC's
 
 Try it without `--no-sandbox` too: if VR still starts (perhaps after a delay of up to a minute), leave that switch off, since it turns off the browser's main security protection.
 
+On PC browsers the page also works around a problem with three.js, the 3D library it uses: over Link, three.js sessions started but never received a frame (the headset showed its hourglass) while plain WebGL worked. So on a PC the page makes its graphics context VR-ready from the start and draws through the plain WebXR base layer instead of WebXR layers. With that, Stargazing runs over Link in Edge.
+
 **If Enter VR doesn't appear or doesn't start** (the button says "No headset found yet", or VR fails with an error), first try Edge as above, then work down this list. The page keeps checking every few seconds, so you don't need to reload it after each step.
 
 1. **Link has to be running.** In the headset you should see Link's own grey home, not the Quest's usual home. If the Link app on the PC doesn't list the headset as connected, fix that first (cable, or Air Link turned on in Quick Settings).
