@@ -19,7 +19,7 @@ small { color: #aab6d2; }
 <body>
 <main>
 <h1>VR check</h1>
-<p>Press <b>Run the whole check</b> and leave it. It tries four kinds of VR session one after another, waits up to two minutes for each, keeps each running for 12 seconds, ends it by itself and writes everything down. The log is kept even if the browser crashes or you reload. When it's done, press <b>Copy the report</b> and paste it to Claude.</p>
+<p>Press <b>Run the whole check</b> and leave it. It tries seven kinds of VR session one after another, waits up to two minutes for each, keeps each running for 12 seconds, ends it by itself and writes everything down. The log is kept even if the browser crashes or you reload. When it's done, press <b>Copy the report</b> and paste it to Claude.</p>
 <p><small>You don't need to watch in the headset. Leave it on the desk with Link running and something covering the sensor between the lenses, so it doesn't go to sleep. If the browser asks for a click between tests, press the highlighted button.</small></p>
 <div>
   <button id="all" class="big" disabled>Run the whole check</button>
@@ -31,6 +31,9 @@ small { color: #aab6d2; }
   <button id="tB" disabled>B · 3D library, plain</button>
   <button id="tC" disabled>C · like Stargazing</button>
   <button id="tD" disabled>D · like Stargazing, no floor</button>
+  <button id="tE" disabled>E · 3D library, no layers</button>
+  <button id="tF" disabled>F · 3D library, VR-ready context</button>
+  <button id="tG" disabled>G · Stargazing's PC fix (both)</button>
 </div>
 <div id="state">Checking for a headset…</div>
 <div id="log"></div>
@@ -47,7 +50,7 @@ const log = t => { LOG.push(new Date().toLocaleTimeString() + '  ' + t); if (LOG
 const state = t => { $('state').textContent = t; };
 if (LOG.length) LOG.push('—— earlier log above, this visit below ——');
 show();
-log(`Page loaded · ${navigator.userAgent.replace(/.*\) /, '')} · ${location.href}`);
+log(`Page loaded · ${navigator.userAgent.replace(/.*\) /, '')} · ${location.href} · WebXR layers ${typeof XRRenderState !== 'undefined' && 'layers' in XRRenderState.prototype ? 'offered' : 'not offered'}`);
 window.addEventListener('error', e => log('! page error: ' + e.message));
 window.addEventListener('unhandledrejection', e => log('! unhandled: ' + (e.reason && e.reason.message || e.reason)));
 
@@ -56,7 +59,12 @@ const TESTS = {
   B: { name: 'B 3D library, plain', three: true, aa: false, ref: 'local', fov: 0, opts: {} },
   C: { name: 'C like Stargazing', three: true, aa: true, ref: 'local-floor', fov: 0.25, opts: { optionalFeatures: ['local-floor'] } },
   D: { name: 'D like Stargazing, no floor', three: true, aa: true, ref: 'local', fov: 0.25, opts: {} },
+  E: { name: 'E 3D library, no layers', three: true, aa: true, ref: 'local', fov: 0.25, opts: {}, noLayers: true },
+  F: { name: 'F 3D library, VR-ready context', three: true, aa: true, ref: 'local', fov: 0.25, opts: {}, xrCtx: true },
+  G: { name: "G Stargazing's PC fix", three: true, aa: true, ref: 'local-floor', fov: 0.25, opts: { optionalFeatures: ['local-floor'] }, noLayers: true, xrCtx: true },
 };
+const LAYERS_DESC = typeof XRRenderState !== 'undefined' ? Object.getOwnPropertyDescriptor(XRRenderState.prototype, 'layers') : null;
+const hideLayers = on => { if (!LAYERS_DESC) return; try { Object.defineProperty(XRRenderState.prototype, 'layers', on ? { configurable: true, get() { return undefined; } } : LAYERS_DESC); } catch (e) { log('   could not hide layers: ' + e.message); } };
 const RUN_S = 12, WAIT_S = 120;
 let busy = false;
 
@@ -89,12 +97,15 @@ function runTest(k) {
         s.requestAnimationFrame(f);
       } else {                                     // three.js r170, as the Stargazing page sets it up
         const canvas = document.createElement('canvas');
-        renderer = new THREE.WebGLRenderer({ canvas, antialias: T.aa, powerPreference: 'high-performance' });
+        const ctx = T.xrCtx ? canvas.getContext('webgl2', { antialias: T.aa, powerPreference: 'high-performance', xrCompatible: true, alpha: false, depth: true, stencil: false }) : undefined;
+        hideLayers(!!T.noLayers);
+        renderer = new THREE.WebGLRenderer({ canvas, context: ctx, antialias: T.aa, powerPreference: 'high-performance' });
         renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType(T.ref); renderer.xr.setFramebufferScaleFactor(1); renderer.xr.setFoveation(T.fov);
         const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(70, 1, 0.05, 100);
         const cube = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshNormalMaterial()); cube.position.set(0, 1.5, -1.5); scene.add(cube);
-        await renderer.xr.setSession(s);
-        const L = renderer.xr.getBaseLayer(); log(`   drawing layer ${L ? (L.framebufferWidth || L.textureWidth) + '×' + (L.framebufferHeight || L.textureHeight) : '?'}`);
+        await renderer.xr.setSession(s); hideLayers(false);
+        const L = renderer.xr.getBaseLayer(), rs = s.renderState;
+        log(`   drawing layer ${L ? (L.framebufferWidth || L.textureWidth) + '×' + (L.framebufferHeight || L.textureHeight) : '?'} · ${rs.baseLayer ? 'base layer' : 'layers (' + ((rs.layers || []).length) + ')'} · context ${renderer.getContext().getContextAttributes().xrCompatible ? 'VR-ready from the start' : 'made VR-ready when VR started'}`);
         renderer.setAnimationLoop((t, fr) => { if (fr) onFrame(); cube.rotation.y = t / 900; renderer.render(scene, cam); });
       }
       await new Promise(r => setTimeout(r, (frames ? RUN_S : RUN_S + 8) * 1000));
