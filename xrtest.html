@@ -3,116 +3,148 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VR test for the Stargazing page</title>
+<title>VR check for the Stargazing page</title>
 <style>
 body { margin: 0; background: #0b1020; color: #e8ecf6; font: 16px/1.5 system-ui, sans-serif; }
-main { max-width: 760px; margin: 0 auto; padding: 24px; }
+main { max-width: 820px; margin: 0 auto; padding: 24px; }
 button { font: inherit; padding: 10px 16px; margin: 6px 8px 6px 0; border-radius: 10px; border: 1px solid #ffc46b; background: #1b2440; color: #ffd38a; cursor: pointer; }
+button.big { font-size: 19px; padding: 14px 22px; background: #3a2c10; }
 button:disabled { opacity: .4; cursor: default; }
-#log { white-space: pre-wrap; background: #121a30; border-radius: 10px; padding: 12px; font: 14px/1.45 ui-monospace, Consolas, monospace; min-height: 8em; }
-canvas { display: block; width: 100%; height: 220px; border-radius: 10px; margin: 12px 0; }
+#log { white-space: pre-wrap; background: #121a30; border-radius: 10px; padding: 12px; font: 13.5px/1.45 ui-monospace, Consolas, monospace; min-height: 10em; max-height: 60vh; overflow: auto; }
+#state { font-size: 18px; margin: 10px 0; color: #9fd8f0; }
+canvas { display: none; }
+small { color: #aab6d2; }
 </style>
 </head>
 <body>
 <main>
-<h1>VR test</h1>
-<p>Tiny VR scenes that tell apart a setup problem, a 3D-library problem and a Stargazing problem. Try them in order, A first. Each one can take up to a minute or so to start over Link: wait at least 90 seconds before giving up (this log says it is still waiting). Leave VR with the Meta button, then try the next one.</p>
+<h1>VR check</h1>
+<p>Press <b>Run the whole check</b> and leave it. It tries four kinds of VR session one after another, waits up to two minutes for each, keeps each running for 12 seconds, ends it by itself and writes everything down. The log is kept even if the browser crashes or you reload. When it's done, press <b>Copy the report</b> and paste it to Claude.</p>
+<p><small>You don't need to watch in the headset. Leave it on the desk with Link running and something covering the sensor between the lenses, so it doesn't go to sleep. If the browser asks for a click between tests, press the highlighted button.</small></p>
 <div>
-  <button id="b3" disabled>A · Plain, like the official sample</button>
-  <button id="b2" disabled>B · 3D library, plain</button>
-  <button id="b1" disabled>C · 3D library, like Stargazing</button>
-  <button id="b4" disabled>D · Like Stargazing, without floor tracking</button>
+  <button id="all" class="big" disabled>Run the whole check</button>
+  <button id="copy">Copy the report</button>
+  <button id="clear">Clear the log</button>
 </div>
-<canvas id="c"></canvas>
-<div id="log">Checking for a headset…</div>
+<div><small>Single tests:</small>
+  <button id="tA" disabled>A · plain WebGL</button>
+  <button id="tB" disabled>B · 3D library, plain</button>
+  <button id="tC" disabled>C · like Stargazing</button>
+  <button id="tD" disabled>D · like Stargazing, no floor</button>
+</div>
+<div id="state">Checking for a headset…</div>
+<div id="log"></div>
+<canvas id="c" width="64" height="64"></canvas>
 </main>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
-const $ = id => document.getElementById(id), lines = [];
-const log = t => { lines.push(new Date().toLocaleTimeString() + '  ' + t); $('log').textContent = lines.slice(-18).join('\n'); };
-log('Browser: ' + navigator.userAgent.replace(/.*\) /, ''));
-// 1 and 2 use three.js like the Stargazing page; 3 is plain WebGL, like the official WebXR sample
+const $ = id => document.getElementById(id);
+const KEY = 'xrcheck-log';
+let LOG = []; try { LOG = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
+const show = () => { $('log').textContent = LOG.join('\n'); $('log').scrollTop = 1e9; };
+const log = t => { LOG.push(new Date().toLocaleTimeString() + '  ' + t); if (LOG.length > 600) LOG = LOG.slice(-600); try { localStorage.setItem(KEY, JSON.stringify(LOG)); } catch (e) {} show(); };
+const state = t => { $('state').textContent = t; };
+if (LOG.length) LOG.push('—— earlier log above, this visit below ——');
+show();
+log(`Page loaded · ${navigator.userAgent.replace(/.*\) /, '')} · ${location.href}`);
+window.addEventListener('error', e => log('! page error: ' + e.message));
+window.addEventListener('unhandledrejection', e => log('! unhandled: ' + (e.reason && e.reason.message || e.reason)));
+
 const TESTS = {
-  b3: { name: 'A, plain, no 3D library', three: false },
-  b2: { name: 'B, 3D library, plain', aa: false, ref: 'local', scale: 1, fov: 0, three: true, floor: false },
-  b1: { name: 'C, like Stargazing', aa: true, ref: 'local-floor', scale: 1, fov: 0.25, three: true, floor: true },
-  b4: { name: 'D, like Stargazing without floor tracking', aa: true, ref: 'local', scale: 1, fov: 0.25, three: true, floor: false },
+  A: { name: 'A plain WebGL', three: false, opts: {} },
+  B: { name: 'B 3D library, plain', three: true, aa: false, ref: 'local', fov: 0, opts: {} },
+  C: { name: 'C like Stargazing', three: true, aa: true, ref: 'local-floor', fov: 0.25, opts: { optionalFeatures: ['local-floor'] } },
+  D: { name: 'D like Stargazing, no floor', three: true, aa: true, ref: 'local', fov: 0.25, opts: {} },
 };
-async function ask(opts) {                        // ask for a session, saying every 5 s that it is still waiting
-  const t0 = performance.now(), tick = setInterval(() => log(`…still waiting for the headset (${Math.round((performance.now() - t0) / 1000)} s)`), 5000);
-  try { const s = await navigator.xr.requestSession('immersive-vr', opts); log(`Session started after ${((performance.now() - t0) / 1000).toFixed(1)} s`); return s; }
-  finally { clearInterval(tick); }
+const RUN_S = 12, WAIT_S = 120;
+let busy = false;
+
+// one test: ask for a session, wait for it, count frames for RUN_S seconds, end it, write a one-line verdict
+function runTest(k) {
+  return new Promise(async done => {
+    const T = TESTS[k], t0 = performance.now(), secs = () => ((performance.now() - t0) / 1000).toFixed(1);
+    let s = null, renderer = null, settled = false, frames = 0, firstF = 0;
+    const vis = [];
+    const finish = verdict => { if (settled) return; settled = true; clearInterval(tick); log(`=> ${T.name}: ${verdict}`); done(verdict); };
+    log(`${T.name}: asking for a session ${JSON.stringify(T.opts)}`); state(`Test ${T.name}: waiting for the headset…`);
+    const tick = setInterval(() => {
+      const el = (performance.now() - t0) / 1000;
+      if (!s) { if (Math.round(el) % 10 === 0) log(`   …still waiting (${Math.round(el)} s)`); if (el > WAIT_S) finish(`NO ANSWER after ${WAIT_S} s (session still pending)`); }
+      else state(`Test ${T.name}: in VR · ${frames} frames`);
+    }, 1000);
+    try {
+      s = await navigator.xr.requestSession('immersive-vr', T.opts);
+      if (settled) { try { s.end(); } catch (e) {} return; }
+      log(`   session started after ${secs()} s · visibility ${s.visibilityState}`);
+      const tS = performance.now();
+      s.addEventListener('visibilitychange', () => { vis.push(s.visibilityState); log(`   visibility → ${s.visibilityState}`); });
+      s.addEventListener('end', () => { if (!settled) finish(`session ENDED by the browser or headset after ${frames} frames`); });
+      const onFrame = () => { frames++; if (!firstF) { firstF = performance.now(); log(`   first frame ${((firstF - tS) / 1000).toFixed(1)} s after the session started`); } };
+      if (!T.three) {                              // plain WebGL, like the official sample
+        const gl = $('c').getContext('webgl2', { xrCompatible: true });
+        s.updateRenderState({ baseLayer: new XRWebGLLayer(s, gl) });
+        const ref = await s.requestReferenceSpace('local');
+        const f = (t, fr) => { s.requestAnimationFrame(f); onFrame(); const L = s.renderState.baseLayer; gl.bindFramebuffer(gl.FRAMEBUFFER, L.framebuffer); gl.clearColor(0.1, 0.25, 0.5, 1); gl.clear(gl.COLOR_BUFFER_BIT); fr.getViewerPose(ref); };
+        s.requestAnimationFrame(f);
+      } else {                                     // three.js r170, as the Stargazing page sets it up
+        const canvas = document.createElement('canvas');
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: T.aa, powerPreference: 'high-performance' });
+        renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType(T.ref); renderer.xr.setFramebufferScaleFactor(1); renderer.xr.setFoveation(T.fov);
+        const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(70, 1, 0.05, 100);
+        const cube = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshNormalMaterial()); cube.position.set(0, 1.5, -1.5); scene.add(cube);
+        await renderer.xr.setSession(s);
+        const L = renderer.xr.getBaseLayer(); log(`   drawing layer ${L ? (L.framebufferWidth || L.textureWidth) + '×' + (L.framebufferHeight || L.textureHeight) : '?'}`);
+        renderer.setAnimationLoop((t, fr) => { if (fr) onFrame(); cube.rotation.y = t / 900; renderer.render(scene, cam); });
+      }
+      await new Promise(r => setTimeout(r, (frames ? RUN_S : RUN_S + 8) * 1000));
+      const v = frames ? `WORKS: started after ${((tS - t0) / 1000).toFixed(1)} s, ${frames} frames in ${RUN_S} s (${(frames / RUN_S).toFixed(0)}/s)`
+        : `STARTED after ${((tS - t0) / 1000).toFixed(1)} s but NO FRAMES in ${RUN_S + 8} s · visibility ${vis.length ? vis.join(' → ') : s.visibilityState}`;
+      finish(v);
+      try { if (renderer) renderer.setAnimationLoop(null); await s.end(); } catch (e) { log('   ending: ' + e.message); }
+      if (renderer) { renderer.dispose(); renderer.forceContextLoss(); }
+    } catch (e) {
+      finish(`REFUSED after ${secs()} s: ${e.name}: ${e.message}`);
+      if (renderer) { try { renderer.dispose(); } catch (x) {} }
+    }
+  });
 }
-let renderer = null, scene, camera, cube, stat = { n: 0, t0: 0, last: 0 }, session = null;
-function makeRenderer(aa) {
-  if (renderer) { renderer.setAnimationLoop(null); renderer.dispose(); renderer.forceContextLoss(); }
-  const old = $('c'), canvas = old.cloneNode(); old.replaceWith(canvas);
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: aa, powerPreference: 'high-performance' });
-  renderer.setSize(canvas.clientWidth, 220, false); renderer.xr.enabled = true;
-  canvas.addEventListener('webglcontextlost', () => { if (canvas.isConnected) log('! WebGL context lost'); });   // not the old test's canvas
-  canvas.addEventListener('webglcontextrestored', () => { if (canvas.isConnected) log('WebGL context restored'); });
-  scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b1020);
-  camera = new THREE.PerspectiveCamera(70, canvas.clientWidth / 220, 0.05, 100); camera.position.set(0, 1.6, 0);
-  cube = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshNormalMaterial()); cube.position.set(0, 1.6, -1.5); scene.add(cube);
-  const g = new THREE.BufferGeometry(), p = new Float32Array(3000 * 3);
-  for (let i = 0; i < p.length; i++) p[i] = (Math.random() - 0.5) * 60;
-  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 0.08, color: 0xffffff })));
+async function runAll(from = 0) {
+  if (busy) return; busy = true; $('all').disabled = true;
+  const keys = Object.keys(TESTS);
+  log(`Whole check started${from ? ' (from test ' + keys[from] + ')' : ''}`);
+  for (let i = from; i < keys.length; i++) {
+    const v = await runTest(keys[i]);
+    if (/NO ANSWER/.test(v)) { log('Stopping: the headset is stuck on a pending session. Close this Edge window (or restart Link from its settings), reopen, and press Run again.'); break; }
+    if (/user activation|gesture|NotAllowed/i.test(v)) {   // the browser wants a click before each session: let the user continue
+      busy = false; $('all').disabled = false; $('all').textContent = `Continue (test ${keys[i]})`;
+      $('all').onclick = () => { $('all').textContent = 'Run the whole check'; $('all').onclick = () => runAll(0); runAll(i); };
+      state('The browser wants a click before each test: press Continue.'); return;
+    }
+    await new Promise(r => setTimeout(r, 2500));
+  }
+  log('Whole check finished.'); state('Done. Press “Copy the report” and paste it to Claude.');
+  busy = false; $('all').disabled = false;
 }
-async function run(id) {
-  const T = TESTS[id];
-  try {
-    log(`Test ${T.name}: asking for a VR session${T.floor ? ' (with floor tracking)' : ''}…`);
-    if (!T.three) return plain();
-    makeRenderer(T.aa); renderer.xr.setReferenceSpaceType(T.ref);
-    const s = await ask(T.floor ? { optionalFeatures: ['local-floor'] } : {});
-    let native = 0; try { native = XRWebGLLayer.getNativeFramebufferScaleFactor(s) || 0; } catch (e) {}
-    const want = T.scale === 'native' ? (native || 1) : T.scale;
-    log(`visibility ${s.visibilityState} · native scale ${native ? native.toFixed(2) : '?'} · using ${want.toFixed(2)}`);
-    renderer.xr.setFramebufferScaleFactor(want); renderer.xr.setFoveation(T.fov);
-    await renderer.xr.setSession(s);
-    const L = renderer.xr.getBaseLayer(); log(`Drawing layer ${L ? (L.framebufferWidth || L.textureWidth) + '×' + (L.framebufferHeight || L.textureHeight) : '?'}`);
-    watch(s);
-    renderer.setAnimationLoop((t, frame) => {
-      if (frame) { stat.n++; stat.last = performance.now(); }
-      cube.rotation.x = t / 900; cube.rotation.y = t / 1300; renderer.render(scene, camera);
-    });
-  } catch (e) { log('✗ ' + e.message); }
-}
-async function plain() {                          // plain WebGL: what the official sample does
-  const old = $('c'), canvas = old.cloneNode(); old.replaceWith(canvas);
-  const gl = canvas.getContext('webgl2', { xrCompatible: true });
-  const s = await ask({});
-  log(`visibility ${s.visibilityState}`);
-  s.updateRenderState({ baseLayer: new XRWebGLLayer(s, gl) });
-  const ref = await s.requestReferenceSpace('local');
-  watch(s);
-  const onFrame = (t, frame) => {
-    s.requestAnimationFrame(onFrame); stat.n++; stat.last = performance.now();
-    const L = s.renderState.baseLayer; gl.bindFramebuffer(gl.FRAMEBUFFER, L.framebuffer);
-    const c = 0.5 + 0.5 * Math.sin(t / 400); gl.clearColor(0.1, 0.2 * c, 0.5 * c, 1); gl.clear(gl.COLOR_BUFFER_BIT);
-    frame.getViewerPose(ref);
-  };
-  s.requestAnimationFrame(onFrame);
-}
-window.__xrEnd = () => session && session.end();
-let watchT = 0;
-function watch(s) {
-  session = s; stat = { n: 0, t0: performance.now(), last: 0 };
-  s.addEventListener('visibilitychange', () => log('visibility → ' + s.visibilityState));
-  s.addEventListener('end', () => { log(`Session ended after ${stat.n} frames`); session = null; });
-  clearInterval(watchT);
-  watchT = setInterval(() => {
-    if (!session) return clearInterval(watchT);
-    const secs = (performance.now() - stat.t0) / 1000;
-    log(`${stat.n} frames in ${secs.toFixed(0)} s · visibility ${s.visibilityState}${stat.n ? '' : ' · no frame yet'}`);
-  }, 2000);
-}
+$('copy').onclick = async () => {
+  const text = 'VR check report\n' + LOG.join('\n');
+  try { await navigator.clipboard.writeText(text); state('Report copied. Paste it to Claude.'); }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('log')); getSelection().removeAllRanges(); getSelection().addRange(r); state('Copy failed: the log is selected, press Ctrl+C.'); }
+};
+$('clear').onclick = () => { LOG = []; try { localStorage.removeItem(KEY); } catch (e) {} show(); state('Log cleared.'); };
 (async () => {
-  let ok = false; try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch (e) {}
-  log(ok ? 'Headset found. Press a button.' : 'No headset found: start Link first, then reload.');
-  for (const id of Object.keys(TESTS)) { $(id).disabled = !ok; $(id).onclick = () => run(id); }
+  let ok = false; try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch (e) { log('isSessionSupported failed: ' + e.message); }
+  log(ok ? 'Headset found.' : 'No headset found (navigator.xr ' + (navigator.xr ? 'exists' : 'missing') + '). Start Link first; this page checks again every 3 s.');
+  const enable = () => {
+    $('all').disabled = false;
+    for (const k of Object.keys(TESTS)) { $('t' + k).disabled = false; $('t' + k).onclick = async () => { if (busy) return; busy = true; await runTest(k); busy = false; }; }
+    state('Ready: press “Run the whole check”.');
+  };
+  $('all').onclick = () => runAll(0);
+  if (ok) enable();
+  else { state('No headset found yet: start Link.'); const w = setInterval(async () => { let ok2 = false; try { ok2 = await navigator.xr.isSessionSupported('immersive-vr'); } catch (e) {} if (ok2) { clearInterval(w); log('Headset found.'); enable(); } }, 3000); }
 })();
+window.__runAll = runAll;
 </script>
 </body>
 </html>
