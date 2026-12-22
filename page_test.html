@@ -949,18 +949,31 @@ function drawAnimBar(x, x0, y0, w, h) {        // the time-lapse window as a bar
   x.font = `500 ${Math.round(h * 0.6)}px ${FONT}`; x.fillStyle = '#aab6d2'; x.textBaseline = 'top';
   x.textAlign = 'left'; x.fillText(lab(ANIM.a), x0, yb + 14); x.textAlign = 'right'; x.fillText(lab(ANIM.b), x0 + w, yb + 14); x.textAlign = 'left';
 }
-// one short line for a switch (lines on, sound off...) instead of the whole panel
-const flashC = document.createElement('canvas'); flashC.width = 768; flashC.height = 72;
+// a short note low in your view (a switch, the time, a ship's log entry...) instead of the panel in the middle:
+// the panel only comes up when you ask for it with A
+const flashC = document.createElement('canvas'); flashC.width = 768; flashC.height = 176;
 const flashTex = new THREE.CanvasTexture(flashC); flashTex.minFilter = THREE.LinearFilter; flashTex.generateMipmaps = false;
-const flashM = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.058), new THREE.MeshBasicMaterial({ map: flashTex, transparent: true, depthTest: false, depthWrite: false }));
+const flashM = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62 * 176 / 768), new THREE.MeshBasicMaterial({ map: flashTex, transparent: true, depthTest: false, depthWrite: false }));
 flashM.renderOrder = 10; flashM.visible = false; scene.add(flashM);
-let flashUntil = 0;
+let flashUntil = 0, flashText = '';
 function flash(text, sec = 1.6) {
-  const x = flashC.getContext('2d'); x.clearRect(0, 0, 768, 72); x.font = `600 32px ${FONT}`;
-  const tw = x.measureText(text).width, w = Math.min(760, tw + 56); if (tw > 704) x.font = `600 ${Math.floor(32 * 704 / tw)}px ${FONT}`;
-  x.fillStyle = 'rgba(7,11,24,.86)'; x.beginPath(); x.roundRect((768 - w) / 2, 4, w, 64, 22); x.fill();
-  x.fillStyle = '#eef1f8'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 384, 37); x.textAlign = 'left';
-  flashTex.needsUpdate = true; flashUntil = performance.now() + sec * 1000;
+  if (text !== flashText) {
+    flashText = text;
+    const x = flashC.getContext('2d'); x.clearRect(0, 0, 768, 176);
+    let size = 32, lines;
+    for (; size >= 20; size -= 2) {               // wrap into at most three lines, shrinking the type if need be
+      x.font = `600 ${size}px ${FONT}`; lines = []; let cur = '';
+      for (const w of text.split(' ')) { const t = cur ? cur + ' ' + w : w; if (x.measureText(t).width > 700 && cur) { lines.push(cur); cur = w; } else cur = t; }
+      lines.push(cur); if (lines.length <= 3) break;
+    }
+    lines = lines.slice(0, 3);
+    const lh = size * 1.3, h = lines.length * lh + 26, w = Math.min(760, Math.max(...lines.map(l => x.measureText(l).width)) + 56), y0 = (176 - h) / 2;
+    x.fillStyle = 'rgba(7,11,24,.86)'; x.beginPath(); x.roundRect((768 - w) / 2, y0, w, h, 22); x.fill();
+    x.fillStyle = '#eef1f8'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    lines.forEach((l, i) => x.fillText(l, 384, y0 + 13 + lh * (i + 0.5))); x.textAlign = 'left';
+    flashTex.needsUpdate = true;
+  }
+  flashUntil = performance.now() + sec * 1000;
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
   flashM.position.copy(camera.position).addScaledVector(f, 1.4).addScaledVector(u, -0.34); flashM.up.copy(u); flashM.lookAt(camera.position);
 }
@@ -1428,8 +1441,9 @@ function setSound(on) {
   if (on) { AUD.ctx.resume(); AUD.listener.setMasterVolume(0.95); } else { AUD.listener.setMasterVolume(0); AUD.ctx.suspend(); }
 }
 for (const k in btn) btn[k].addEventListener('click', () => setToggle(k, !S[k]));
-const shiftTime = h => { if (ANIM.active) { ANIM.t = Math.min(ANIM.b, Math.max(ANIM.a, ANIM.t + h * 36e5)); animUI(); } else S.offset += h * 36e5; showHud(2.5); };
-const nowTime = () => { if (ANIM.active) animStop(); S.offset = 0; S.speed = 1; $('speed').value = '1'; $('vrnote').textContent = ''; showHud(2.5); };
+const timeNote = () => statusTime().split('  ·  ')[0];
+const shiftTime = h => { if (ANIM.active) { ANIM.t = Math.min(ANIM.b, Math.max(ANIM.a, ANIM.t + h * 36e5)); animUI(); } else S.offset += h * 36e5; flash(timeNote(), 2); };
+const nowTime = () => { if (ANIM.active) animStop(); S.offset = 0; S.speed = 1; $('speed').value = '1'; $('vrnote').textContent = ''; flash('Now · ' + timeNote(), 2); };
 $('tBack').onclick = () => shiftTime(-1);
 $('tFwd').onclick = () => shiftTime(1);
 $('tNow').onclick = nowTime;
@@ -1585,7 +1599,7 @@ addEventListener('keydown', e => {
   if (k === 'y' && !TR.on) { setSail(!SAIL.on); return; }
   if (SAIL.on) {
     if (k === 'c') toggleSailShow('chart'); else if (k === 'r') toggleSailShow('rose'); else if (k === 'p') toggleSailShow('truth'); else if (k === 'h') toggleSailShow('hints');
-    else if (k === 'q') { SAIL.quad = !SAIL.quad; showHud(3); } else if (k === 'j') skipToDusk(); else if (k === 'f') cycleSailRate(); else if (k === 'l') setToggle('lines', !S.lines);
+    else if (k === 'q') { SAIL.quad = !SAIL.quad; if (SAIL.quad) flash(quadLine(), 3); } else if (k === 'j') skipToDusk(); else if (k === 'f') cycleSailRate(); else if (k === 'l') setToggle('lines', !S.lines);
     else if (k === 's') setToggle('sound', !S.sound); else if (k === 'n') setToggle('adapt', !S.adapt);
     else if (k === '-' || k === '=' || k === '+') { S.gain = Math.min(4, Math.max(0.25, S.gain * (k === '-' ? 0.85 : 1.18))); $('gain').value = Math.log(S.gain).toFixed(2); }
     return;
@@ -1772,7 +1786,7 @@ async function setupVR() {
       });
       vrBtn.textContent = 'In VR';
       if (S.adapt) adaptT = 0;
-      setTimeout(() => showHud(20, true), 600);
+      setTimeout(() => flash('Tap A for help · hold A for settings', 6), 600);
     } catch (e) { note('VR didn’t start: ' + e.message); }
   };
 }
@@ -2624,7 +2638,7 @@ async function setTravel(on) {
   for (const b of SS.bodies) { b.grp.visible = b.glow.visible = false; }
   target = null;
   setToggle('lines', S.lines);                    // re-applies ground, lines and constellation visibility for the mode
-  showHud(6, on);
+  flash(on ? 'Travelling · tap A for help, hold A for settings' : 'Back on Earth', 3);
 }
 function flyTo(t) {                               // autopilot: exponential approach, stopping where the object fills a good part of your view
   if (!t) return;
@@ -2908,7 +2922,7 @@ $('sRate').onchange = e => { SAIL.rate = +e.target.value; };
 $('sMotion').onchange = e => { SAIL.motion = e.target.value; try { localStorage.setItem('vrsky-sail-motion', SAIL.motion); } catch (er) {} if (SAIL.motion === 'steady') resetRide(); };
 $('sNew').onclick = () => { newVoyage(); saveVoyage(); toast('A new voyage: 8 September 1492, off El Hierro, at dusk.', 5); };
 $('sLeave').onclick = () => setSail(false);
-window.__SV = SV; window.__eyeY = () => renderer.xr.getCamera().position.y; window.__menuTab = t => { MENU.tab = t; }; window.__galTex = (k, x0, y0, w) => { const D = TR.gal.discs[k], px = new Uint8Array(w * w * 4); renderer.readRenderTargetPixels(D.rt, x0, y0, w, w, px); const c = document.createElement('canvas'); c.width = c.height = w; const id = c.getContext('2d').createImageData(w, w); for (let i = 0; i < w * w; i++) { for (let j = 0; j < 3; j++) id.data[i * 4 + j] = px[i * 4 + j]; id.data[i * 4 + 3] = 255; } c.getContext('2d').putImageData(id, 0, 0); return c.toDataURL('image/png'); }; window.__GALF = { ex: GAL_EX, ey: GAL_EY, n: GAL_NORTH }; window.__hudPNG = () => hudC.toDataURL('image/png'); window.__toWorldDir = v => toWorld(v); window.__setFov = f => setFov(f); window.__GAL_ABOVE = GAL_ABOVE; window.__flash = (t) => flash(t); window.__menu = { open: o => openMenu(o), draw: () => { drawMenu(true); return menuC.toDataURL('image/png'); }, rects: () => MENU.rects.length, isOpen: () => MENU.open, labels: () => MENU.rects.map((r, i) => i), btnWorld: i => { const r = MENU.rects[i]; if (!r) return null; const v = new THREE.Vector3(((r.x + r.w / 2) / 1024 - 0.5) * MENU_W, (0.5 - (r.y + r.h / 2) / 980) * MENU_H, 0); menuM.localToWorld(v); return v.toArray(); } }; window.__state = () => ({ tr: TR.on, atHome: !!TR.atHome, auto: TR.auto && TR.auto.name, menu: MENU.open, hud: hud.visible, flash: flashM.visible, tel: tel.on, offset: S.offset, lines: S.lines, sound: S.sound, yaw: S.yaw, skyMoon: SKY.moon, anim: ANIM.active, playing: ANIM.playing }); window.__bench = n => { const gl = renderer.getContext(), px = new Uint8Array(4); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t0) / n; }; window.__altaz = (ra, dec) => { const w = toWorld(radecVec(ra, dec)); return [Math.asin(w[1]) / D2R, Math.atan2(w[0], -w[2]) / D2R]; }; window.__sky = () => ({ SKY: { ...SKY }, faint: { ...faintNow }, K: SKY_K, gain: S.gain, adapt: adaptF }); window.__SAIL = SAIL; window.__setSail = setSail; window.__drawChart = drawChart; window.__chartPNG = () => { drawChart(); return chartC.toDataURL('image/png'); }; window.__dbg = () => ({ ocean: ocean.visible, prog: renderer.info.programs.length, calls: renderer.info.render.calls, oceanPos: ocean.position.toArray(), cam: camera.position.toArray(), far: camera.far, sky: oceanU.uHor.value.toArray() }); window.__lookYP = (y, p) => { look.yaw = y; look.pitch = p; }; window.__sailLines = () => sailLines();
+window.__SV = SV; window.__flashPNG = () => flashC.toDataURL('image/png'); window.__eyeY = () => renderer.xr.getCamera().position.y; window.__menuTab = t => { MENU.tab = t; }; window.__galTex = (k, x0, y0, w) => { const D = TR.gal.discs[k], px = new Uint8Array(w * w * 4); renderer.readRenderTargetPixels(D.rt, x0, y0, w, w, px); const c = document.createElement('canvas'); c.width = c.height = w; const id = c.getContext('2d').createImageData(w, w); for (let i = 0; i < w * w; i++) { for (let j = 0; j < 3; j++) id.data[i * 4 + j] = px[i * 4 + j]; id.data[i * 4 + 3] = 255; } c.getContext('2d').putImageData(id, 0, 0); return c.toDataURL('image/png'); }; window.__GALF = { ex: GAL_EX, ey: GAL_EY, n: GAL_NORTH }; window.__hudPNG = () => hudC.toDataURL('image/png'); window.__toWorldDir = v => toWorld(v); window.__setFov = f => setFov(f); window.__GAL_ABOVE = GAL_ABOVE; window.__flash = (t) => flash(t); window.__menu = { open: o => openMenu(o), draw: () => { drawMenu(true); return menuC.toDataURL('image/png'); }, rects: () => MENU.rects.length, isOpen: () => MENU.open, labels: () => MENU.rects.map((r, i) => i), btnWorld: i => { const r = MENU.rects[i]; if (!r) return null; const v = new THREE.Vector3(((r.x + r.w / 2) / 1024 - 0.5) * MENU_W, (0.5 - (r.y + r.h / 2) / 980) * MENU_H, 0); menuM.localToWorld(v); return v.toArray(); } }; window.__state = () => ({ tr: TR.on, atHome: !!TR.atHome, auto: TR.auto && TR.auto.name, menu: MENU.open, hud: hud.visible, flash: flashM.visible, tel: tel.on, offset: S.offset, lines: S.lines, sound: S.sound, yaw: S.yaw, skyMoon: SKY.moon, anim: ANIM.active, playing: ANIM.playing }); window.__bench = n => { const gl = renderer.getContext(), px = new Uint8Array(4); renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t0 = performance.now(); for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t0) / n; }; window.__altaz = (ra, dec) => { const w = toWorld(radecVec(ra, dec)); return [Math.asin(w[1]) / D2R, Math.atan2(w[0], -w[2]) / D2R]; }; window.__sky = () => ({ SKY: { ...SKY }, faint: { ...faintNow }, K: SKY_K, gain: S.gain, adapt: adaptF }); window.__SAIL = SAIL; window.__setSail = setSail; window.__drawChart = drawChart; window.__chartPNG = () => { drawChart(); return chartC.toDataURL('image/png'); }; window.__dbg = () => ({ ocean: ocean.visible, prog: renderer.info.programs.length, calls: renderer.info.render.calls, oceanPos: ocean.position.toArray(), cam: camera.position.toArray(), far: camera.far, sky: oceanU.uHor.value.toArray() }); window.__lookYP = (y, p) => { look.yaw = y; look.pitch = p; }; window.__sailLines = () => sailLines();
 $('tWarp').onclick = () => { TR.warp = !TR.warp; $('tWarp').setAttribute('aria-pressed', TR.warp); };
 window.__camFwd = () => { const v = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); return [v.x, v.y, v.z]; }; window.__lines = () => travelLines(); window.S = S;
 window.__TR = TR; window.__flyTo = name => { const t = TR.targets.find(t => t.name.split('  ')[0] === name); if (t) { target = t; flyTo(t); } return !!t; };
@@ -3235,7 +3249,7 @@ async function setSail(on, fresh) {
   ocean.visible = shipG.visible = on; for (const s of consorts) s.visible = on;
   for (const l of Object.values(sailLights)) l.visible = on;
   if (!on) { for (const i of SAIL.isl) if (i.mesh) i.mesh.visible = false; birds.visible = weed.visible = false; clouds.forEach(c => c.visible = false); roseLabels.forEach(s => s.visible = false); }
-  setToggle('lines', S.lines); updateSailButtons(); showHud(6, on);
+  setToggle('lines', S.lines); updateSailButtons(); flash(on ? 'Aboard the Santa María · tap A for help' : 'Back on land', 3);
   if (on && !S.sound) setToggle('sound', true);   // the sea is half the experience
 }
 function updateSailButtons() {
@@ -3250,7 +3264,7 @@ const EVENTS = [   // the 1492 log, paraphrased (dates Julian, as Columbus wrote
   [[1492, 10, 7, 18], 'From the 1492 log: flocks of birds pass overhead heading southwest. Columbus turns west-southwest to follow them.'],
   [[1492, 10, 11, 18], 'From the 1492 log: a carved stick and a branch with berries float past. Everyone watches for land.'],
   [[1492, 10, 12, 2], 'From the 1492 log: at about this hour the Pinta’s lookout sighted land by moonlight.']];
-function toast(text, sec = 9) { SAIL.toast = text; SAIL.toastT = performance.now() + sec * 1000; $('sToast').textContent = text; showHud(sec); }
+function toast(text, sec = 9) { SAIL.toast = text; SAIL.toastT = performance.now() + sec * 1000; $('sToast').textContent = text; flash(text, sec); }
 
 // ---- land: the ship stops at the shore instead of sailing across it
 // islands use their own coastlines (Natural Earth 10 m); the continents, which have no island mesh, the chart's 50 m outlines
@@ -3300,7 +3314,7 @@ function landfallNow(name) {
 function runAground(name) {
   SAIL.v = 0; SAIL.vg = [0, 0];
   if (SAIL.aground) return;
-  SAIL.aground = name; SAIL.agPos = [SAIL.lat, SAIL.lon]; SAIL.rate = 1; updateSailButtons(); showHud(6);
+  SAIL.aground = name; SAIL.agPos = [SAIL.lat, SAIL.lon]; SAIL.rate = 1; updateSailButtons();
   if (!SAIL.landfall) landfallNow(name); else toast(`You've reached the shore of ${name}. The ship can't go on: steer back out to sea.`, 9);
 }
 
@@ -3623,7 +3637,7 @@ function pollXR(dt, frame) {
         SAIL.rudder = Math.abs(sx) > 0.12 ? stickCurve(sx) * 3 : 0;
         if (Math.abs(sy) > 0.15) { S.gain = Math.min(4, Math.max(0.25, S.gain * Math.exp(-sy * dt * 1.3))); $('gain').value = Math.log(S.gain).toFixed(2); }
         SAIL.quad = (gp.buttons[0]?.value || 0) > 0.4;
-        if (SAIL.quad) showHud(0.6);
+        if (SAIL.quad) flash(quadLine(), 0.6);
         if (edge(3)) skipToDusk();
       }
       if (edge(1)) setToggle('lines', !S.lines);
@@ -3655,9 +3669,9 @@ function pollXR(dt, frame) {
       if (Math.abs(sx) > 0.15 && Math.abs(sx) > Math.abs(sy) && !tel.on) {   // in the telescope the stick only zooms
         if (ANIM.active) setAnimRate(ANIM.speed * Math.exp(stickCurve(sx) * dt * 2.5));
         else { const r = Math.sign(sx) * ((Math.abs(sx) - 0.15) / 0.85) ** 2 * 3 * 3600; S.offset += r * dt * 1000; }
-        showHud(2); }
+        flash(ANIM.active ? 'Time-lapse ' + fmtRate(ANIM.speed) : timeNote(), 1.2); }
       if (Math.abs(sy) > 0.15 && (tel.on || Math.abs(sy) >= Math.abs(sx))) {
-        if (tel.on) { tel.fov = Math.min(10, Math.max(0.25, tel.fov * Math.exp(sy * dt * 1.4))); showHud(2); }
+        if (tel.on) { tel.fov = Math.min(10, Math.max(0.25, tel.fov * Math.exp(sy * dt * 1.4))); flash(`Telescope: ${tel.fov < 1 ? tel.fov.toFixed(2) : tel.fov.toFixed(1)}° of sky`, 1.2); }
         else { S.gain = Math.min(4, Math.max(0.25, S.gain * Math.exp(-sy * dt * 1.3))); $('gain').value = Math.log(S.gain).toFixed(2); }
       }
     }
@@ -3727,7 +3741,7 @@ function frameBody(time, frame) {
       if (ANIM.t > ANIM.b || ANIM.t < ANIM.a) {
         const span = ANIM.b - ANIM.a;
         if (ANIM.loop && span > 0) ANIM.t = ANIM.a + (((ANIM.t - ANIM.a) % span) + span) % span;
-        else { ANIM.t = Math.min(ANIM.b, Math.max(ANIM.a, ANIM.t)); ANIM.playing = false; showHud(3); }
+        else { ANIM.t = Math.min(ANIM.b, Math.max(ANIM.a, ANIM.t)); ANIM.playing = false; flash('Time-lapse reached the end', 3); }
       }
     }
     S.offset = ANIM.t - Date.now();
@@ -3786,7 +3800,7 @@ function frameBody(time, frame) {
   faintNow = faintestNow();
   { const z = skyAt([0, 1, 0]); airU.uMoonL.value = Math.min(1, Math.log10(1 + z.moon / z.nat) / 1.5); airU.uLPL.value = Math.min(1.4, Math.log10(1 + z.lp / z.nat) / 1.5);
     airU.uMoonD.value.set(mwv[0], mwv[1], mwv[2]); }
-  if (S.gain !== lastGain) { if (!Number.isNaN(lastGain)) { gainShowT = now + 3000; if (xr) showHud(3); } lastGain = S.gain; }
+  if (S.gain !== lastGain) { if (!Number.isNaN(lastGain)) { gainShowT = now + 3000; if (xr) flash(faintLine(), 2.5); } lastGain = S.gain; }
   starU.uTw.value = S.air ? 1 : 0;
   starU.uTime.value = (now / 1000) % 1000;
   starU.uFwd.value.set(0, 0, -1).applyQuaternion(camera.quaternion);
