@@ -341,6 +341,8 @@ Try it without `--no-sandbox` too: if VR still starts (perhaps after a delay of 
 
 Once you press Enter VR, starting can be slow: Meta is looking into a delay of about a minute when Chrome starts WebXR over recent Link versions, so give it a moment before giving up.
 
+**Checking a PC setup quickly.** Open [xrtest.html](https://yuhengf.github.io/Stargazing/xrtest.html) in the VR browser and press **Run the whole check**. It tries four kinds of VR session in turn (plain WebGL like the official sample, the 3D library, the Stargazing setup with and without floor tracking), waits up to two minutes for each, ends each by itself and keeps a log that survives crashes and reloads; **Copy the report** puts it on the clipboard. You don't have to wear the headset: leave it on the desk with Link running and the sensor between the lenses covered, so it stays awake. When a session gets stuck, closing the VR browser window or using **Restart Meta Horizon Link** in the Link app's settings is usually enough; a PC restart rarely is needed.
+
 **What PC detail adds**
 
 - **Real Gaia DR3 stars:** the 10 million brightest stars Gaia measured, down to G = 13.4, each with its own position, distance and colour. The page keeps its 871,000 AT-HYG stars (which include the brightest stars, too bright for Gaia to measure well) and adds the 9.13 million Gaia stars that aren't among them, so 10 million in all. You can pick 10 million (to G 13.4, 97 MB to download) or 5.4 million (to G 12.7, half that) in **Stars**. The files load the first time you choose them and stay loaded until you leave the page. The brighter Gaia stars also show in the telescope from Earth.
