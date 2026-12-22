@@ -288,7 +288,7 @@ Hold **A** to open a settings panel in front of you. Point at it with the right 
 - **Sky:** the time-lapse (play and pause, slower and faster, stop, the four presets, sky motion, loop and backwards); sky light (moonlight, twilight and daylight, light pollution); and view (set north to where you're facing, night eyes, lines, ground, sound).
 - **Place & time:** now, an hour, a day, a month or a year either way, the clock speed, and eight places from Mauna Kea and the Atacama Desert to Sydney, Tromsø and the North Pole.
 - **Travel:** fly to the galactic centre, above the Milky Way, either Magellanic Cloud or Andromeda; fly home; leave travel; big stars, warp streaks and lines.
-- **Headset:** frames per second and dropped frames; refresh rate (72, 80, 90 or 120 Hz, applied at once); foveation (applied at once); how many catalogue stars to load; and render scale (on the Quest used the next time you enter VR; on a PC applied at once).
+- **Headset:** frames per second and dropped frames; refresh rate (72, 80, 90 or 120 Hz, applied at once); foveation (applied at once); how many catalogue stars to load; and render scale (used the next time you enter VR). On a PC the last row is anti-aliasing instead: the resolution there comes from Link.
 
 **After recentring the headset.** Holding the Oculus button to recentre turns the headset's idea of "forward", which turns the sky with it. If the browser reports by how much, the page turns the sky back automatically. If not, face the real north (or wherever you want north to be) and choose **Set north to where I face**. The Quest has no compass the page can read, so it can't find true north by itself.
 
@@ -300,7 +300,8 @@ Open **VR settings** before entering VR:
 
 | Setting | Options | Notes |
 |---|---|---|
-| Render scale | Quest: 1.0 (Quest default) · native · 1.5 · 1.75 · 2.0. PC: 1.0 (Link's own size) · 1.4 (default) · 1.7 · 2.0 · 2.5 · 3.0 | Higher is sharper but takes more GPU time. See [Sharper picture on a PC](#sharper-picture-on-a-pc) |
+| Render scale (Quest) | 1.0 (Quest default) · native · 1.5 · 1.75 · 2.0 | Higher is sharper but takes more GPU time. On a PC the size comes from Link: see [Sharper picture on a PC](#sharper-picture-on-a-pc) |
+| Anti-aliasing (PC) | Off (default) · On | Smoother lines and horizon, but several hundred MB more graphics memory at Link's top resolution |
 | Refresh rate | 72 · 90 · 120 Hz | Higher is smoother; drop it if you see stutter |
 | Foveation | off · low · medium · high | Lowers resolution at the edges to save power |
 | Detail level | Quest · PC | PC loads up to 10 million real stars from Gaia DR3, a sharper galaxy and 3× the galaxy's stars (see [Running on a PC](#running-on-a-pc)) |
@@ -359,17 +360,16 @@ Even with 11 million stars the page only hands the graphics card the ones that c
 
 Three things decide how sharp the sky looks over Link: how many pixels the page draws, how many pixels Link sends to the headset, and how hard Link compresses them. A starfield is a worst case for video compression: thousands of points a pixel wide.
 
-1. **The page's render scale.** In VR, hold A, open the **Headset** tab and pick a level under **Render scale**: 1.0 (Link's own size), 1.4 (the default on a PC), 1.7, 2.0, 2.5 or 3.0. On a PC the change is immediate, and a note says how many pixels each eye now gets; the Performance line at the top of the tab shows frames a second. 2.5 and 3.0 draw about 6 and 9 times the pixels of 1.0, so step up and watch for dropped frames. The same levels are in **VR settings** on the page.
-2. **If the note says Edge capped it**, the browser won't draw bigger than the size Link asks for, and higher levels change nothing. Raise Link's own size instead, on the PC:
-   - In the Meta Horizon Link app, open **Devices**, choose the Quest 2 and set **Render resolution** (next to the refresh rate) as high as it goes.
-   - For more, open the **Oculus Debug Tool** (`C:\Program Files\Oculus\Support\oculus-diagnostics\OculusDebugTool.exe`) and set **Pixels Per Display Pixel Override**. Levels to try: 1.3, 1.5, 1.7, 2.0 (0 turns it off). Then exit VR on the page and press Enter VR again: each new session picks up the new size.
-3. **Compression**, also in the Oculus Debug Tool, under Oculus Link:
-   - **Encode Bitrate (Mbps):** 350 with a USB cable (try up to 500); Air Link manages about 150 to 200. 0 means automatic.
-   - **Encode Resolution Width:** 0 means automatic. For more, try 3664 (the Quest 2's two screens side by side), then 4128.
+1. **Link's render resolution sets the size.** Edge never draws bigger than the size Link asks for: asking it for 3× still gave exactly Link's own size. So, on the PC, open the Meta Horizon Link app, go to **Devices**, choose the Quest 2, and drag **Render resolution** to the top (5408 × 2736 for both eyes, about 2720 × 2736 per eye, which matches the Quest 2's screen at the centre of the lens). The line under Enter VR on the PC screen shows the size each eye gets.
+2. **Graphics memory.** At that size, with 10 million stars, an 8 GB laptop RTX 3070 ran out of graphics memory once (the headset showed a frozen grey shape and frames dropped; Task Manager's "Dedicated GPU memory" was nearly full while the PC's RAM was not). The page now leaves anti-aliasing off on a PC, which saves several hundred MB; turn it on in the Headset tab only if there is room. If the card still runs out, choose the 5.4 million star set or one notch lower on Link's slider. When the graphics card resets, the page now ends VR, so Link returns to its home; reload the page.
+3. **Compression**, in the Oculus Debug Tool under Oculus Link. Start with everything at its default (0 for the numbers) and change one setting at a time, testing between changes:
    - **Link Sharpening:** Quality.
+   - **Encode Bitrate (Mbps):** 0 is automatic. Try 250, then 350, on a USB cable; Air Link manages about 150 to 200. **Encode Dynamic Bitrate: Disabled** makes Link keep to the number you set.
+   - **Encode Resolution Width:** leave it at 0 (automatic).
 
-   These take effect after turning Link off and on in the headset. If a setting seems to have stopped working later, check it again in the Debug Tool: some go back to their defaults after a restart.
+   These take effect after turning Link off and on in the headset. **If the headset shows staircases, flashing shapes or a frozen grey shape**, Link's video or the graphics card has given up: restart the headset, put the last setting back to 0 and lower Link's Render resolution one notch. That happened once on the laptop above with a 350 Mbps bitrate, Link's top resolution and 10 million stars, before the page turned anti-aliasing off on PCs. Some Debug Tool settings go back to their defaults after a restart.
 4. **Use the cable rather than Air Link:** its higher bitrate keeps the faintest stars from smearing.
+5. **A lower refresh rate** (72 or 90 Hz in the Link app) gives each frame more of the bitrate; the sky barely moves.
 
 The PC screen shows the size each eye gets while you're in VR, under the Enter VR button.
 
