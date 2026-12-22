@@ -341,7 +341,16 @@ const R_STAR = 500;
 
 // ---------- renderer / scene ----------
 const canvas = $('sky');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+// On a PC browser over Link, three.js's VR set-up started sessions that never got a single frame, while plain WebGL
+// worked (the xrtest.html check). Two differences, both removed there: three.js makes its context VR-ready only when
+// VR starts, and it uses WebXR "layers" when the browser offers them. So on a PC: a context that is VR-ready from the
+// start, and the plain base layer.
+const PC_BROWSER = !/OculusBrowser|Quest/i.test(navigator.userAgent) || /[?&]pcxr\b/.test(location.search);   // ?pcxr: force it, for testing
+let glCtx = null;
+if (PC_BROWSER) try { glCtx = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance', xrCompatible: true, alpha: false, depth: true, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false }); } catch (e) {}
+if (PC_BROWSER && typeof XRRenderState !== 'undefined' && 'layers' in XRRenderState.prototype)
+  try { Object.defineProperty(XRRenderState.prototype, 'layers', { configurable: true, get() { return undefined; } }); } catch (e) {}
+const renderer = new THREE.WebGLRenderer({ canvas, context: glCtx || undefined, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // shaders write display values directly
@@ -1776,6 +1785,7 @@ async function setupVR() {
       if (rates.some(r => Math.round(r) === VR.fps)) await s.updateTargetFrameRate(VR.fps).catch(() => {});
       measureVR(s, want, native, rates);
       LOOP.vis = s.visibilityState; LOOP.xrN = 0; LOOP.t0 = performance.now(); LOOP.native = native; LOOP.want = want;
+      LOOP.path = (s.renderState.baseLayer ? 'base layer' : 'layers') + (renderer.getContext().getContextAttributes().xrCompatible ? ', VR-ready context' : '');
       s.addEventListener('visibilitychange', () => { LOOP.vis = s.visibilityState; });
       fpsN = dropN = 0; fpsT = performance.now(); lastFrameT = 0;
       s.addEventListener('end', () => {
@@ -3717,7 +3727,7 @@ setInterval(() => {                               // the PC screen says what the
   if (!renderer.xr.isPresenting) return;
   const since = performance.now() - LOOP.lastXR;
   const L = renderer.xr.getBaseLayer(), size = L ? (L.framebufferWidth || L.textureWidth) + '×' + (L.framebufferHeight || L.textureHeight) : '?';
-  const facts = ` (Details: ${LOOP.xrN} frames asked for in ${((performance.now() - LOOP.t0) / 1000).toFixed(0)} s · visibility ${LOOP.vis || '?'} · layer ${size} · scale ${LOOP.want ? LOOP.want.toFixed(2) : '?'}${LOOP.native ? ' (native ' + LOOP.native.toFixed(2) + ')' : ''}.)`;
+  const facts = ` (Details: ${LOOP.path || '?'} · ${LOOP.xrN} frames asked for in ${((performance.now() - LOOP.t0) / 1000).toFixed(0)} s · visibility ${LOOP.vis || '?'} · layer ${size} · scale ${LOOP.want ? LOOP.want.toFixed(2) : '?'}${LOOP.native ? ' (native ' + LOOP.native.toFixed(2) + ')' : ''}.)`;
   if (since > 2500) note('The headset isn’t asking this page for frames. If Link’s menu or the floating desktop is open in the headset, close it with the Meta button on the right controller. If the hourglass stays, the page may still be loading stars: wait a little.' + facts);
   else if (!LOOP.err) note(`In VR: ${Math.round(fpsNow)} frames a second${dropNow ? ` · ${dropNow} dropped` : ''}.`);
 }, 1000);
