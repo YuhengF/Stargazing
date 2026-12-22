@@ -31,6 +31,7 @@ All the screenshots below come from the desktop view of the page. In the headset
 3. [Telescope and zoom](#telescope-and-zoom)
    - [Deep-sky objects](#deep-sky-objects)
    - [Live sky events: satellites and meteors](#live-sky-events-satellites-and-meteors)
+   - [Guided tours](#guided-tours)
 4. [The Moon and eclipses](#the-moon-and-eclipses)
 5. [Interstellar travel](#interstellar-travel)
 6. [The solar system](#the-solar-system)
@@ -105,6 +106,16 @@ Open **Events** on the page, or in VR hold **A** and choose the **Events** tab.
 - **Satellites.** The ISS, Tiangong, the Hubble Space Telescope and about 150 of the brightest satellites cross the sky where they really are, shining only while sunlight reaches them: watch one fade as it slides into Earth's shadow. Look at one to see its name, brightness and distance. The **Events** list gives the next visible passes of the ISS, Tiangong and Hubble over the coming week (higher than 10°, lit by the Sun, in a sky darker than civil twilight), with the time, the highest point, the brightness and the directions where it appears and disappears. Choose one and the clock jumps to a minute before it appears, running at normal speed.
   Orbits are the current element sets from [CelesTrak](https://celestrak.org), downloaded at most every 12 hours, and positions are worked out with the SGP4 model ([satellite.js](https://github.com/shashwatak/satellite-js)). Brightness is estimated from each satellite's standard magnitude, distance and the angle of the sunlight, so it is a guide rather than a forecast.
 - **Meteor showers.** Thirteen annual showers with their radiants, peak dates, rates and speeds from the [IMO meteor shower calendar](https://www.imo.net/resources/calendar/). While one is active, meteors streak away from its radiant at the rate an observer would count: the shower's zenithal hourly rate × the sine of the radiant's altitude, reduced when moonlight, twilight or light pollution hide the fainter ones, plus a few sporadic meteors an hour. Meteors appear only when time runs at normal speed and the Sun is at least 10° below the horizon. Look at a radiant to see the current rate; choose a shower in the list to go to 3 a.m. on its peak night.
+
+### Guided tours
+
+Open **Tours** on the page, or in VR hold **A** and choose the **Tours** tab. Seven tours:
+
+- **Tonight's sky**, made from what is actually up at your place and time: the Moon and its phase, the bright planets, the brightest stars, a couple of deep-sky objects, an active meteor shower and the next station pass. If it is daytime, the clock moves on to 9:30 this evening.
+- **Orion and the winter stars**, **The Summer Triangle and the Milky Way's heart**, **Andromeda and the autumn sky**, **Spring: from the Big Dipper to Arcturus and Spica**.
+- Two from Chinese astronomy: **牛郎织女 The Cowherd and the Weaver Girl** (Vega, Altair and his children, the River of Heaven, the Heavenly Ford) and **北斗与紫微垣 The Northern Dipper and the Purple Enclosure** (the seven stars' names, the handle that tells the seasons, Alcor as an eyesight test, the emperor's palace around the pole).
+
+For the seasonal tours the clock jumps to a good evening for them, moved within a fortnight to the night with the least moonlight, and you start with eyes used to the dark. Each step has a caption (with Chinese names); where the browser has a voice, it is also read aloud in English (**Narration** switches it off). In VR an arrow at the edge of your view points to the next object, and the tour moves on by itself once the words are done and you have looked at it; **right trigger** goes on at once and **B** stops. On a computer the view turns to each object; **Space** or **N** goes on and **Esc** stops. If an object is below your horizon at the time, the caption says so.
 
 ---
 
@@ -408,11 +419,11 @@ Nothing appears in the middle of your view unless you ask for it: **tap A** for 
 | **Right stick ↔** | Step time · during a time-lapse: its speed · nothing in the telescope | Cruise speed | Steer port / starboard |
 | **Right stick ↕** | Brightness · in the telescope: zoom | Brightness | Brightness |
 | **Right-stick click** | | Warp effect | Skip to dusk / dawn |
-| **Right trigger** | Constellation lines | Fly where you point | Hold: quadrant (Polaris) |
+| **Right trigger** | Constellation lines · during a tour: next step | Fly where you point | Hold: quadrant (Polaris) |
 | **Left trigger** | Sound | Fly backwards | Sound |
 | **Grip** | Ground | 3D constellation lines | Constellation lines |
 | **A** | Panel and help · **hold: settings menu** | Panel · hold: settings menu | Panel · hold: settings menu |
-| **B** | Time speed (time-lapse: play/pause) · **hold: sail** | Big stars | Clock speed · hold: leave the ship |
+| **B** | Time speed (time-lapse: play/pause) · during a tour: stop it · **hold: sail** | Big stars | Clock speed · hold: leave the ship |
 | **X** | Telescope on what you look at | Autopilot to what you look at | Chart |
 | **Y** | Air glow · **hold: travel** | Home (again at Earth: land) · hold: leave travel | Compass rose → true position → off |
 
