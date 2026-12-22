@@ -359,6 +359,8 @@ Over Link, the refresh rate and resolution may come from the Link app's graphics
 
 ### Quest 2 controllers
 
+Nothing appears in the middle of your view unless you ask for it: **tap A** for the help panel, **hold A** for the settings menu. Everything else (changing the time or brightness, switches, the telescope zoom, the ship's log) shows as a short note low in your view that fades after a moment.
+
 
 | | Night sky | Travel | Sailing |
 |---|---|---|---|
